@@ -11,6 +11,9 @@ import { registerDailyFormSource } from './lib/daily-form.js'
 import './admin.css'
 import './coach.css'
 import './index.css'
+// Additive Social design system. Its selectors are scoped to .social-*; see
+// docs/design/opengym-social-design.json.
+import './social/social.css'
 import { hideBoot, handOverFromLaunchScreen } from './lib/boot.js'
 import { guardFocusZoom } from './lib/viewport-zoom.js'
 import { initBuildCaps } from './lib/channel.js'

@@ -51,6 +51,9 @@ export const PAGES = {
   // Settings → Integrations → API tokens (docs/API_TOKENS.md): scoped tokens for MCP and scripts.
   'api-tokens': { title: 'API tokens', icon: 'key', tint: 'var(--purple)', parent: 'integrations', mod: 'integrations', kw: 'api token tokens key mcp claude chatgpt cursor assistant planner script access revoke' },
   trainer: { title: 'Trainer & gym', icon: 'personCircle', tint: 'var(--acc)', parent: 'account', kw: 'trainer coach personal trainer gym studio share sharing consent privacy disconnect code qr' },
+  // Social circles (views/SocialSettings.jsx): an optional, server-account feature. The page
+  // stays available while it is off, because this is where the person opts in.
+  social: { title: 'Social', icon: 'personCircle', tint: 'var(--acc)', kw: 'social circles circle invite invitations members owner admin roles dashboard people server' },
   // Phone app only (#614): the gyms that get you a nudge when you arrive, the search that adds one
   // and the editor for one of them.
   gym: { title: 'Gym reminder', icon: 'mapPin', tint: 'var(--green)', parent: 'reminders', kw: 'gym location arrive geofence remind start' },
@@ -69,7 +72,7 @@ export const PAGE_IDS = Object.keys(PAGES)
 export const ROOT_GROUPS = [
   { title: 'Training', ids: ['workout', 'alerts', 'plan', 'reminders'] },
   { title: 'Set once', ids: ['units', 'equipment', 'look', 'modules'] },
-  { title: 'Connections', ids: ['watches', 'zepp', 'integrations', 'coach'] },
+  { title: 'Connections', ids: ['watches', 'zepp', 'integrations', 'social', 'coach'] },
   { ids: ['data', 'about'] },
 ]
 
@@ -94,6 +97,9 @@ export function pageVisible(page, ctx) {
   if (ctx.offline && (page === 'zepp' || page === 'api-tokens' || page === 'trainer')) return false
   // Only on a server that offers trainers, signed in: there is nobody to share with otherwise.
   if (page === 'trainer') return !!ctx.trainers && !!ctx.user && !ctx.demo
+  // Social is a server-account feature. Its page is the opt-in switch, so it stays reachable
+  // while the feature itself is off; a guest, a local-only phone and the demo have no server.
+  if (page === 'social') return !!ctx.user && !ctx.demo && !ctx.offline
   // Signed in to a server that offers scoped tokens (API_TOKENS, on unless switched off).
   if (page === 'api-tokens') return !!ctx.apiTokens && !!ctx.user && !ctx.demo
   // The phone apps' watch pages, together: there whenever one of them is.
@@ -353,6 +359,9 @@ export const SEARCH = [
   { page: 'about', title: 'In Chrome: ⋮ menu → Add to Home screen', icon: 'share', tint: 'var(--blue)', kw: 'install app home screen tip pwa', when: c => c.installTip && c.androidWeb },
   { page: 'about', title: 'In Safari: Share → Add to Home Screen', icon: 'share', tint: 'var(--blue)', kw: 'install app home screen tip pwa', when: c => c.installTip && !c.androidWeb && !c.desktopWeb },
   { page: 'about', title: 'In Chrome or Edge: the install icon in the address bar', icon: 'share', tint: 'var(--blue)', kw: 'install app home screen tip pwa desktop', when: c => c.installTip && c.desktopWeb },
+  // Social circles and workout-sharing leaderboards (views/SocialSettings.jsx). The page row
+  // stays the opt-in switch; this row is the separate consent for shared workout activity.
+  { page: 'social', title: 'Share workout activity', icon: 'lock', tint: 'var(--acc)', kw: 'share sharing workout activity leaderboard leaderboards points progress privacy private sets exercises notes' },
   // Account
   { page: 'account', title: 'Sync now', net: true, icon: 'reset', tint: 'var(--acc)', kw: 'server sync upload refresh status connection', when: c => !!c.user && !c.demo && c.synced },
   { page: 'account', title: 'Cloudflare Access', net: true, icon: 'key', tint: 'var(--orange)', kw: 'cloudflare access zero trust service token header proxy', when: c => c.mobile && !!c.user && !c.demo && c.synced },

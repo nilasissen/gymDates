@@ -18,7 +18,9 @@
 //     Body off on the phone and Seasonal off on the laptop keeps both.
 //
 // The core (logging, plans, history, the exercise library, the basic stats) is not a module.
-// Pure: no imports, so lib/ helpers such as history.js effortOf can use it without a cycle.
+// Pure: its one import is the equally pure workout-sharing consent helper, so lib/ helpers such
+// as history.js effortOf can use it without a cycle.
+import { disableActivitySharing } from './social-activity.js'
 
 /* `title` and `desc` are English keys, translated where they are shown. Order is the page's. */
 export const MODULES = [
@@ -69,6 +71,20 @@ export const PRESET = Object.fromEntries(PRESETS.map(p => [p.id, p]))
 
 const isMap = v => !!v && typeof v === 'object' && !Array.isArray(v)
 
+/* Social is an explicit opt-in, separate from the built-in MODULES list and its presets. It uses
+   the same synced map and the same isOn() gate, but a profile that has never chosen is OFF.
+   Keeping it out of MODULES means "Everything" and every pre-Social profile get no new surface
+   until the person turns it on in Settings → Social. */
+export const SOCIAL_MODULE = 'social'
+export const socialEnabled = S => isOn(S, SOCIAL_MODULE)
+export function setSocialEnabled(s, on) {
+  const was = isMap(s.modules) && s.modules[SOCIAL_MODULE] === true
+  s.modules = { ...(isMap(s.modules) ? s.modules : {}), [SOCIAL_MODULE]: !!on }
+  // Leaving Social, or coming back to it, must not revive an earlier sharing choice. An explicit
+  // off record is kept so the consent state syncs; turning sharing on again starts a new day.
+  if (was !== !!on) disableActivitySharing(s)
+}
+
 // Modules this build cannot have at all (lib/build-caps.js: the Coach, Integrations and Community
 // in openGym Offline, which has no network). Off whatever S.modules says, and not offered on the
 // Modules page; the choice itself is kept, so the same profile on a normal build is unchanged.
@@ -82,6 +98,10 @@ export function isOn(S, id) {
   if (unavailable.has(id)) return false
   const v = isMap(S?.modules) ? S.modules[id] : undefined
   if (typeof v === 'boolean') return v
+  // Social did not exist for older profiles, and it shares their identity and server. Silence is
+  // not consent: it is off until the person explicitly turns it on. Every other unknown id keeps
+  // the forward-compatible "on" default for a newer client's module.
+  if (id === SOCIAL_MODULE) return false
   // Before 1.4.4 the check-in had its own switch in Look & Home; it decides until Modules does.
   if (id === 'checkin') return S?.checkIn !== false
   return true

@@ -269,6 +269,9 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
     <a class="side-link" href="#integrations"><b>Integrations</b></a>
   </div>
   <div class="side-group">
+    <a class="side-link" href="#social"><b>Social</b></a>
+  </div>
+  <div class="side-group">
     <a class="side-link" href="#tokens"><b>Scoped tokens</b></a>
   </div>
   <div class="side-group">
@@ -311,6 +314,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   <div class="ref-toc-group"><a class="ref-toc-a" href="#media">Media</a></div>
   <div class="ref-toc-group"><a class="ref-toc-a" href="#coach">AI Coach</a></div>
   <div class="ref-toc-group"><a class="ref-toc-a" href="#integrations">Integrations</a></div>
+  <div class="ref-toc-group"><a class="ref-toc-a" href="#social">Social</a></div>
   <div class="ref-toc-group"><a class="ref-toc-a" href="#tokens">Scoped tokens</a></div>
   <div class="ref-toc-group"><a class="ref-toc-a" href="#mcp">MCP connector</a></div>
   <div class="ref-toc-group"><a class="ref-toc-a" href="#trainers">Trainers</a></div>
@@ -333,7 +337,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   <p class="api-facts">
     <span>OpenAPI 3.1.0</span>
     <span>openGym v1.4.6</span>
-    <span>177 endpoints</span>
+    <span>203 endpoints</span>
     <span>AGPL-3.0-or-later</span>
   </p>
 
@@ -3700,6 +3704,706 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   <div class="prow rrow">
     <span class="r-code s4">404</span>
     <span class="p-desc"><code>code</code> <code>off</code>: the server runs without <code>INTEGRATIONS</code> (the default). <code>code</code> <code>missing</code>: no such connection on this profile (another profile's id is the same answer).<span class="r-sig"><code>{&quot;error&quot;:&quot;integrations are off on this server&quot;}</code></span></span>
+  </div>
+    </div>
+  </div>
+</details>
+  </div>
+</section>
+
+<section class="api-sec" id="social">
+  <h2>Social</h2>
+  <p class="sub">Optional Social circles. Every route answers 404 <code>social-off</code> unless the signed-in profile itself has switched Social on in Settings (the synced <code>modules.social</code> setting; a missing key is off). Circles live in a separate versioned <code>social.json</code>; names come from the account table and no training data is read. Members see the member list and owners/admins also see pending invitations. Outsiders get 404 rather than learning a circle exists. Writes spend a per-profile budget (429 <code>rate-limited</code>).</p>
+  <div class="eps">
+
+<details class="ep" id="op-socialOverview">
+  <summary>
+    <span class="m get">GET</span>
+    <span class="ep-path"><code>/api/social</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">The caller's Social dashboard</span>
+  </summary>
+  <div class="ep-body">
+<p>Their circles, role counts and pending invitations. Every call requires both a session and the profile's Social opt-in. Invitations here are only the caller's own.</p>
+    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
+
+
+    <p class="ep-h">Responses</p>
+    <div class="ptab">
+  <div class="prow rrow">
+    <span class="r-code s2">200</span>
+    <span class="p-desc">The dashboard.<span class="r-sig"><a href="#schema-SocialOverview">SocialOverview</a></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">401</span>
+    <span class="p-desc">No session, expired/revoked session, or a disabled account.<span class="r-sig"><code>{&quot;error&quot;:&quot;not signed in&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">404</span>
+    <span class="p-desc">The caller's own profile has not switched Social on. Nothing is created, read or changed; existing circles stay on the server for when it is switched back on.<span class="r-sig"><code>{&quot;error&quot;:&quot;social is off&quot;}</code></span></span>
+  </div>
+    </div>
+  </div>
+</details>
+
+<details class="ep" id="op-listSocialCircles">
+  <summary>
+    <span class="m get">GET</span>
+    <span class="ep-path"><code>/api/social/circles</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">List the circles the caller belongs to</span>
+  </summary>
+  <div class="ep-body">
+
+    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
+
+
+    <p class="ep-h">Responses</p>
+    <div class="ptab">
+  <div class="prow rrow">
+    <span class="r-code s2">200</span>
+    <span class="p-desc">The caller's circles, newest activity first.<span class="r-sig">{ circles: <a href="#schema-SocialCircleSummary">SocialCircleSummary</a>[] }</span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">401</span>
+    <span class="p-desc">No session, expired/revoked session, or a disabled account.<span class="r-sig"><code>{&quot;error&quot;:&quot;not signed in&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">404</span>
+    <span class="p-desc">The caller's own profile has not switched Social on. Nothing is created, read or changed; existing circles stay on the server for when it is switched back on.<span class="r-sig"><code>{&quot;error&quot;:&quot;social is off&quot;}</code></span></span>
+  </div>
+    </div>
+  </div>
+</details>
+
+<details class="ep" id="op-createSocialCircle">
+  <summary>
+    <span class="m post">POST</span>
+    <span class="ep-path"><code>/api/social/circles</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">Create a circle</span>
+  </summary>
+  <div class="ep-body">
+<p>The caller becomes its owner. Names are unique per server by account name, not per circle.</p>
+    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
+
+<p class="ep-h">Request body <span class="p-hint">(JSON)</span></p><div class="ptab">
+  <div class="prow">
+    <span class="p-name">name<em class="p-req" title="required">required</em></span>
+    <span class="p-type">string <span class="p-hint">(&le; 60 chars)</span></span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">description</span>
+    <span class="p-type">string <span class="p-hint">(&le; 320 chars)</span></span>
+    <span class="p-desc"></span>
+  </div>
+</div>
+    <p class="ep-h">Responses</p>
+    <div class="ptab">
+  <div class="prow rrow">
+    <span class="r-code s2">200</span>
+    <span class="p-desc">The new circle, with the caller as owner.<span class="r-sig">{ circle: <a href="#schema-SocialCircleDetail">SocialCircleDetail</a> }</span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">400</span>
+    <span class="p-desc">The name is missing or too long, or the description is too long.</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">401</span>
+    <span class="p-desc">No session, expired/revoked session, or a disabled account.<span class="r-sig"><code>{&quot;error&quot;:&quot;not signed in&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">404</span>
+    <span class="p-desc">The caller's own profile has not switched Social on. Nothing is created, read or changed; existing circles stay on the server for when it is switched back on.<span class="r-sig"><code>{&quot;error&quot;:&quot;social is off&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">409</span>
+    <span class="p-desc">The profile already owns or belongs to as many circles as this server takes.</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">429</span>
+    <span class="p-desc">Over a per-account budget (<code>rate-limited</code>); <code>Retry-After</code> says when to try again.<span class="r-sig"><code>{&quot;error&quot;:&quot;slow down a little&quot;}</code></span></span>
+  </div>
+    </div>
+  </div>
+</details>
+
+<details class="ep" id="op-getSocialCircle">
+  <summary>
+    <span class="m get">GET</span>
+    <span class="ep-path"><code>/api/social/circles/{id}</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">One circle's dashboard, members, invitations and permissions</span>
+  </summary>
+  <div class="ep-body">
+<p>Only a member may read it. An outsider gets 404, never the circle's name. A plain member's invitation list is empty.</p>
+    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
+
+
+    <p class="ep-h">Responses</p>
+    <div class="ptab">
+  <div class="prow rrow">
+    <span class="r-code s2">200</span>
+    <span class="p-desc">The circle.<span class="r-sig">{ circle: <a href="#schema-SocialCircleDetail">SocialCircleDetail</a> }</span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">401</span>
+    <span class="p-desc">No session, expired/revoked session, or a disabled account.<span class="r-sig"><code>{&quot;error&quot;:&quot;not signed in&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">404</span>
+    <span class="p-desc">Social is off, or the circle, invitation or member is not there or is not the caller's. A membership check and a missing circle deliberately look alike.<span class="r-sig"><code>{&quot;error&quot;:&quot;social is off&quot;}</code> &middot; <code>{&quot;error&quot;:&quot;circle not found&quot;}</code></span></span>
+  </div>
+    </div>
+  </div>
+</details>
+
+<details class="ep" id="op-updateSocialCircle">
+  <summary>
+    <span class="m patch">PATCH</span>
+    <span class="ep-path"><code>/api/social/circles/{id}</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">Rename a circle or change its description</span>
+  </summary>
+  <div class="ep-body">
+<p>Owners and admins. Send the circle <code>rev</code> from the copy being edited; a newer circle answers 409.</p>
+    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
+
+<p class="ep-h">Request body <span class="p-hint">(JSON)</span></p><div class="ptab">
+  <div class="prow">
+    <span class="p-name">name</span>
+    <span class="p-type">string <span class="p-hint">(&le; 60 chars)</span></span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">description</span>
+    <span class="p-type">string <span class="p-hint">(&le; 320 chars)</span></span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">rev</span>
+    <span class="p-type">integer</span>
+    <span class="p-desc">Optional optimistic check.</span>
+  </div>
+</div>
+    <p class="ep-h">Responses</p>
+    <div class="ptab">
+  <div class="prow rrow">
+    <span class="r-code s2">200</span>
+    <span class="p-desc">The updated circle.<span class="r-sig">{ circle: <a href="#schema-SocialCircleDetail">SocialCircleDetail</a> }</span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">400</span>
+    <span class="p-desc">The name or description is not valid.</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">401</span>
+    <span class="p-desc">No session, expired/revoked session, or a disabled account.<span class="r-sig"><code>{&quot;error&quot;:&quot;not signed in&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">403</span>
+    <span class="p-desc">A plain member tried to edit.</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">404</span>
+    <span class="p-desc">Social is off, or the circle, invitation or member is not there or is not the caller's. A membership check and a missing circle deliberately look alike.<span class="r-sig"><code>{&quot;error&quot;:&quot;social is off&quot;}</code> &middot; <code>{&quot;error&quot;:&quot;circle not found&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">409</span>
+    <span class="p-desc">The circle changed since the supplied <code>rev</code>.<span class="r-sig"><code>{&quot;error&quot;:&quot;the circle changed&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">429</span>
+    <span class="p-desc">Over a per-account budget (<code>rate-limited</code>); <code>Retry-After</code> says when to try again.<span class="r-sig"><code>{&quot;error&quot;:&quot;slow down a little&quot;}</code></span></span>
+  </div>
+    </div>
+  </div>
+</details>
+
+<details class="ep" id="op-deleteSocialCircle">
+  <summary>
+    <span class="m delete">DELETE</span>
+    <span class="ep-path"><code>/api/social/circles/{id}</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">Delete a circle</span>
+  </summary>
+  <div class="ep-body">
+<p>Owners only. The circle, its memberships and pending invitations are removed for everyone and the caller leaves its page.</p>
+    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
+
+
+    <p class="ep-h">Responses</p>
+    <div class="ptab">
+  <div class="prow rrow">
+    <span class="r-code s2">200</span>
+    <span class="p-desc">Deleted.<span class="r-sig">{ ok: always true }</span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">401</span>
+    <span class="p-desc">No session, expired/revoked session, or a disabled account.<span class="r-sig"><code>{&quot;error&quot;:&quot;not signed in&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">403</span>
+    <span class="p-desc">Not the owner.</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">404</span>
+    <span class="p-desc">Social is off, or the circle, invitation or member is not there or is not the caller's. A membership check and a missing circle deliberately look alike.<span class="r-sig"><code>{&quot;error&quot;:&quot;social is off&quot;}</code> &middot; <code>{&quot;error&quot;:&quot;circle not found&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">429</span>
+    <span class="p-desc">Over a per-account budget (<code>rate-limited</code>); <code>Retry-After</code> says when to try again.<span class="r-sig"><code>{&quot;error&quot;:&quot;slow down a little&quot;}</code></span></span>
+  </div>
+    </div>
+  </div>
+</details>
+
+<details class="ep" id="op-inviteToSocialCircle">
+  <summary>
+    <span class="m post">POST</span>
+    <span class="ep-path"><code>/api/social/circles/{id}/invite</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">Invite an account to a circle</span>
+  </summary>
+  <div class="ep-body">
+<p>Owners and admins. Give either a <code>userId</code> from the people search or the exact account <code>name</code>. The invitation is a request; the person joins only by accepting. A pending invitation can be revoked.</p>
+    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
+
+<p class="ep-h">Request body <span class="p-hint">(JSON)</span></p><div class="ptab">
+  <div class="prow">
+    <span class="p-name">userId</span>
+    <span class="p-type">string</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">name</span>
+    <span class="p-type">string</span>
+    <span class="p-desc">Exact account name</span>
+  </div>
+</div>
+    <p class="ep-h">Responses</p>
+    <div class="ptab">
+  <div class="prow rrow">
+    <span class="r-code s2">200</span>
+    <span class="p-desc">The circle, now with the pending invitation.<span class="r-sig">{ circle: <a href="#schema-SocialCircleDetail">SocialCircleDetail</a> }</span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">400</span>
+    <span class="p-desc">The invitation is for the caller themselves.</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">401</span>
+    <span class="p-desc">No session, expired/revoked session, or a disabled account.<span class="r-sig"><code>{&quot;error&quot;:&quot;not signed in&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">403</span>
+    <span class="p-desc">A plain member tried to invite.</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">404</span>
+    <span class="p-desc">The circle is not the caller's (including Social off), or no enabled account has that name or id.</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">409</span>
+    <span class="p-desc">Already a member, an invitation is already pending, the circle is full, or the invitee has too many pending invitations.</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">429</span>
+    <span class="p-desc">Over a per-account budget (<code>rate-limited</code>); <code>Retry-After</code> says when to try again.<span class="r-sig"><code>{&quot;error&quot;:&quot;slow down a little&quot;}</code></span></span>
+  </div>
+    </div>
+  </div>
+</details>
+
+<details class="ep" id="op-leaveSocialCircle">
+  <summary>
+    <span class="m post">POST</span>
+    <span class="ep-path"><code>/api/social/circles/{id}/leave</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">Leave a circle</span>
+  </summary>
+  <div class="ep-body">
+<p>Members and admins may leave. The owner must transfer ownership or delete the circle first, so a circle never loses its owner accidentally.</p>
+    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
+
+
+    <p class="ep-h">Responses</p>
+    <div class="ptab">
+  <div class="prow rrow">
+    <span class="r-code s2">200</span>
+    <span class="p-desc">Left.<span class="r-sig">{ ok: always true }</span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">401</span>
+    <span class="p-desc">No session, expired/revoked session, or a disabled account.<span class="r-sig"><code>{&quot;error&quot;:&quot;not signed in&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">404</span>
+    <span class="p-desc">Social is off, or the circle, invitation or member is not there or is not the caller's. A membership check and a missing circle deliberately look alike.<span class="r-sig"><code>{&quot;error&quot;:&quot;social is off&quot;}</code> &middot; <code>{&quot;error&quot;:&quot;circle not found&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">409</span>
+    <span class="p-desc">The caller owns the circle and has to transfer ownership or delete it.<span class="r-sig"><code>{&quot;error&quot;:&quot;transfer ownership before leaving&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">429</span>
+    <span class="p-desc">Over a per-account budget (<code>rate-limited</code>); <code>Retry-After</code> says when to try again.<span class="r-sig"><code>{&quot;error&quot;:&quot;slow down a little&quot;}</code></span></span>
+  </div>
+    </div>
+  </div>
+</details>
+
+<details class="ep" id="op-transferSocialCircle">
+  <summary>
+    <span class="m post">POST</span>
+    <span class="ep-path"><code>/api/social/circles/{id}/transfer</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">Transfer ownership of a circle</span>
+  </summary>
+  <div class="ep-body">
+<p>Owners only, to an existing member. The old owner becomes an admin.</p>
+    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
+
+<p class="ep-h">Request body <span class="p-hint">(JSON)</span></p><div class="ptab">
+  <div class="prow">
+    <span class="p-name">userId<em class="p-req" title="required">required</em></span>
+    <span class="p-type">string</span>
+    <span class="p-desc">A current member</span>
+  </div>
+</div>
+    <p class="ep-h">Responses</p>
+    <div class="ptab">
+  <div class="prow rrow">
+    <span class="r-code s2">200</span>
+    <span class="p-desc">The circle with its new owner.<span class="r-sig">{ circle: <a href="#schema-SocialCircleDetail">SocialCircleDetail</a> }</span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">400</span>
+    <span class="p-desc">The caller already owns the circle.</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">401</span>
+    <span class="p-desc">No session, expired/revoked session, or a disabled account.<span class="r-sig"><code>{&quot;error&quot;:&quot;not signed in&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">403</span>
+    <span class="p-desc">Not the owner.</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">404</span>
+    <span class="p-desc">The circle or target member is not there.</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">429</span>
+    <span class="p-desc">Over a per-account budget (<code>rate-limited</code>); <code>Retry-After</code> says when to try again.<span class="r-sig"><code>{&quot;error&quot;:&quot;slow down a little&quot;}</code></span></span>
+  </div>
+    </div>
+  </div>
+</details>
+
+<details class="ep" id="op-setSocialCircleRole">
+  <summary>
+    <span class="m post">POST</span>
+    <span class="ep-path"><code>/api/social/circles/{id}/role</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">Make a member an admin, or an admin a member</span>
+  </summary>
+  <div class="ep-body">
+<p>Owners only. The owner's own role is changed by transfer, never here. Admins can invite, edit and remove plain members, but cannot change roles, remove another admin or delete the circle.</p>
+    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
+
+<p class="ep-h">Request body <span class="p-hint">(JSON)</span></p><div class="ptab">
+  <div class="prow">
+    <span class="p-name">userId<em class="p-req" title="required">required</em></span>
+    <span class="p-type">string</span>
+    <span class="p-desc">An existing member who is not the owner.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">role<em class="p-req" title="required">required</em></span>
+    <span class="p-type">&quot;admin&quot; | &quot;member&quot;</span>
+    <span class="p-desc"></span>
+  </div>
+</div>
+    <p class="ep-h">Responses</p>
+    <div class="ptab">
+  <div class="prow rrow">
+    <span class="r-code s2">200</span>
+    <span class="p-desc">The circle with the new role.<span class="r-sig">{ circle: <a href="#schema-SocialCircleDetail">SocialCircleDetail</a> }</span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">400</span>
+    <span class="p-desc">The role is not admin or member.</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">401</span>
+    <span class="p-desc">No session, expired/revoked session, or a disabled account.<span class="r-sig"><code>{&quot;error&quot;:&quot;not signed in&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">403</span>
+    <span class="p-desc">Not the owner.</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">404</span>
+    <span class="p-desc">The circle or target member is not there.</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">409</span>
+    <span class="p-desc">The target is the owner; ownership changes only by transfer.</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">429</span>
+    <span class="p-desc">Over a per-account budget (<code>rate-limited</code>); <code>Retry-After</code> says when to try again.<span class="r-sig"><code>{&quot;error&quot;:&quot;slow down a little&quot;}</code></span></span>
+  </div>
+    </div>
+  </div>
+</details>
+
+<details class="ep" id="op-removeSocialCircleMember">
+  <summary>
+    <span class="m post">POST</span>
+    <span class="ep-path"><code>/api/social/circles/{id}/remove</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">Remove a member from a circle</span>
+  </summary>
+  <div class="ep-body">
+<p>Owners and admins. An admin may remove only plain members; an owner may remove members and admins. The owner cannot be removed.</p>
+    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
+
+<p class="ep-h">Request body <span class="p-hint">(JSON)</span></p><div class="ptab">
+  <div class="prow">
+    <span class="p-name">userId<em class="p-req" title="required">required</em></span>
+    <span class="p-type">string</span>
+    <span class="p-desc">A current member who is not the owner.</span>
+  </div>
+</div>
+    <p class="ep-h">Responses</p>
+    <div class="ptab">
+  <div class="prow rrow">
+    <span class="r-code s2">200</span>
+    <span class="p-desc">The circle without that member.<span class="r-sig">{ circle: <a href="#schema-SocialCircleDetail">SocialCircleDetail</a> }</span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">401</span>
+    <span class="p-desc">No session, expired/revoked session, or a disabled account.<span class="r-sig"><code>{&quot;error&quot;:&quot;not signed in&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">403</span>
+    <span class="p-desc">A member tried to remove someone, or an admin tried to remove an admin.</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">404</span>
+    <span class="p-desc">The circle or target member is not there.</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">409</span>
+    <span class="p-desc">The target is the owner.</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">429</span>
+    <span class="p-desc">Over a per-account budget (<code>rate-limited</code>); <code>Retry-After</code> says when to try again.<span class="r-sig"><code>{&quot;error&quot;:&quot;slow down a little&quot;}</code></span></span>
+  </div>
+    </div>
+  </div>
+</details>
+
+<details class="ep" id="op-getSocialCircleLeaderboard">
+  <summary>
+    <span class="m get">GET</span>
+    <span class="ep-path"><code>/api/social/circles/{id}/leaderboard</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">Weekly or monthly rankings for one circle</span>
+  </summary>
+  <div class="ep-body">
+<p>Only a member may read it. A member appears only while their account is enabled, their profile has Social on and they have explicitly agreed to share workout activity. The caller does not have to share to look. Members who do not share are not named, not counted and never have workout data returned. Someone who already knows the circle's membership can of course notice that a person is absent from a period's entries. A sharing consent recorded before the profile's latest Social enable is stale and is ignored.</p>
+<p>Weeks run Monday to Sunday. Months are calendar months. <code>date</code> must be a real YYYY-MM-DD day and is required because the requester's local day is not known on the server. The period defaults to <code>week</code>.</p>
+<p>For each member and period: consistency is 10 points per active day plus 2 per day of their longest streak, up to 7 streak days; improvement is the sum of workout improvement points; overall is consistency plus improvement. An active day is a day with at least one shared workout. Improvement compares the best completed working-set Epley estimate for each exercise with that person's earlier shared best: up to 20 points per exercise and up to 30 per workout. Warm-ups, sets outside 1 to 12 reps, the first time an exercise appears, and assisted exercises do not score improvement. Rest-pause sets estimate from their activation reps and cluster sets from their biggest mini-set, as openGym's own one-rep-max estimate does.</p>
+<p>The response contains no exercises, sets, notes or raw workout ids. Workout names, dates, durations, total volume and points are the only per-workout data returned. The activity list is capped; totals and rankings still use every shared workout in the period.</p>
+    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
+<p class="ep-h">Query parameters</p><div class="ptab">
+  <div class="prow">
+    <span class="p-name">period</span>
+    <span class="p-type">&quot;week&quot; | &quot;month&quot;</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">date<em class="p-req" title="required">required</em></span>
+    <span class="p-type">string <span class="p-hint">(date)</span></span>
+    <span class="p-desc">Any real YYYY-MM-DD day in the requested period, in the caller's local calendar.</span>
+  </div>
+</div>
+
+    <p class="ep-h">Responses</p>
+    <div class="ptab">
+  <div class="prow rrow">
+    <span class="r-code s2">200</span>
+    <span class="p-desc">Rankings, score breakdowns and the most recent shared workouts in the period.<span class="r-sig"><a href="#schema-SocialLeaderboard">SocialLeaderboard</a></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">400</span>
+    <span class="p-desc">The period is not week or month, or the date is missing or not a real calendar day.<span class="r-sig"><code>{&quot;error&quot;:&quot;period must be week or month&quot;}</code> &middot; <code>{&quot;error&quot;:&quot;date must be a real YYYY-MM-DD day&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">401</span>
+    <span class="p-desc">No session, expired/revoked session, or a disabled account.<span class="r-sig"><code>{&quot;error&quot;:&quot;not signed in&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">404</span>
+    <span class="p-desc">Social is off, or the circle, invitation or member is not there or is not the caller's. A membership check and a missing circle deliberately look alike.<span class="r-sig"><code>{&quot;error&quot;:&quot;social is off&quot;}</code> &middot; <code>{&quot;error&quot;:&quot;circle not found&quot;}</code></span></span>
+  </div>
+    </div>
+  </div>
+</details>
+
+<details class="ep" id="op-revokeSocialInvitation">
+  <summary>
+    <span class="m post">POST</span>
+    <span class="ep-path"><code>/api/social/circles/{id}/invitations/{inviteId}/revoke</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">Revoke a pending invitation</span>
+  </summary>
+  <div class="ep-body">
+<p>Owners and admins. Only a pending invitation can be revoked; one already accepted is gone from that list.</p>
+    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
+
+
+    <p class="ep-h">Responses</p>
+    <div class="ptab">
+  <div class="prow rrow">
+    <span class="r-code s2">200</span>
+    <span class="p-desc">The circle without that invitation.<span class="r-sig">{ circle: <a href="#schema-SocialCircleDetail">SocialCircleDetail</a> }</span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">401</span>
+    <span class="p-desc">No session, expired/revoked session, or a disabled account.<span class="r-sig"><code>{&quot;error&quot;:&quot;not signed in&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">403</span>
+    <span class="p-desc">A plain member tried to revoke an invitation.</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">404</span>
+    <span class="p-desc">The circle, invitation or permission is not there.</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">429</span>
+    <span class="p-desc">Over a per-account budget (<code>rate-limited</code>); <code>Retry-After</code> says when to try again.<span class="r-sig"><code>{&quot;error&quot;:&quot;slow down a little&quot;}</code></span></span>
+  </div>
+    </div>
+  </div>
+</details>
+
+<details class="ep" id="op-acceptSocialInvitation">
+  <summary>
+    <span class="m post">POST</span>
+    <span class="ep-path"><code>/api/social/invitations/{inviteId}/accept</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">Accept one of the caller's invitations</span>
+  </summary>
+  <div class="ep-body">
+<p>Joins the circle as a member and removes the invitation. Only the invited account can use it.</p>
+    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
+
+
+    <p class="ep-h">Responses</p>
+    <div class="ptab">
+  <div class="prow rrow">
+    <span class="r-code s2">200</span>
+    <span class="p-desc">The circle the caller just joined.<span class="r-sig">{ circle: <a href="#schema-SocialCircleDetail">SocialCircleDetail</a> }</span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">401</span>
+    <span class="p-desc">No session, expired/revoked session, or a disabled account.<span class="r-sig"><code>{&quot;error&quot;:&quot;not signed in&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">404</span>
+    <span class="p-desc">The invitation is not this account's, or is no longer pending, or Social is off.</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">409</span>
+    <span class="p-desc">The circle is full or the caller already belongs to as many circles as this server takes.</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">429</span>
+    <span class="p-desc">Over a per-account budget (<code>rate-limited</code>); <code>Retry-After</code> says when to try again.<span class="r-sig"><code>{&quot;error&quot;:&quot;slow down a little&quot;}</code></span></span>
+  </div>
+    </div>
+  </div>
+</details>
+
+<details class="ep" id="op-declineSocialInvitation">
+  <summary>
+    <span class="m post">POST</span>
+    <span class="ep-path"><code>/api/social/invitations/{inviteId}/decline</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">Decline one of the caller's invitations</span>
+  </summary>
+  <div class="ep-body">
+<p>Removes the invitation without joining. The circle may invite the account again later.</p>
+    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
+
+
+    <p class="ep-h">Responses</p>
+    <div class="ptab">
+  <div class="prow rrow">
+    <span class="r-code s2">200</span>
+    <span class="p-desc">Declined.<span class="r-sig">{ ok: always true }</span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">401</span>
+    <span class="p-desc">No session, expired/revoked session, or a disabled account.<span class="r-sig"><code>{&quot;error&quot;:&quot;not signed in&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">404</span>
+    <span class="p-desc">The invitation is not this account's, or is no longer pending, or Social is off.</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">429</span>
+    <span class="p-desc">Over a per-account budget (<code>rate-limited</code>); <code>Retry-After</code> says when to try again.<span class="r-sig"><code>{&quot;error&quot;:&quot;slow down a little&quot;}</code></span></span>
+  </div>
+    </div>
+  </div>
+</details>
+
+<details class="ep" id="op-searchSocialPeople">
+  <summary>
+    <span class="m get">GET</span>
+    <span class="ep-path"><code>/api/social/people</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">Find an account to invite by name</span>
+  </summary>
+  <div class="ep-body">
+<p>Case-insensitive name search across enabled accounts on this server, at most 20 answers. Only id and display name are returned: never an e-mail, sign-in state, workout, role or presence. The caller and disabled accounts are excluded. A query under two characters is an empty list. Searches spend a per-profile budget (90 a minute).</p>
+    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
+<p class="ep-h">Query parameters</p><div class="ptab">
+  <div class="prow">
+    <span class="p-name">q<em class="p-req" title="required">required</em></span>
+    <span class="p-type">string <span class="p-hint">(&le; 80 chars)</span></span>
+    <span class="p-desc">Two or more characters of the account name.</span>
+  </div>
+</div>
+
+    <p class="ep-h">Responses</p>
+    <div class="ptab">
+  <div class="prow rrow">
+    <span class="r-code s2">200</span>
+    <span class="p-desc">Matching accounts, up to 20, starting with prefix matches.<span class="r-sig">{ people: <a href="#schema-SocialPerson">SocialPerson</a>[] }</span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">400</span>
+    <span class="p-desc">The query is over 80 characters.</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">401</span>
+    <span class="p-desc">No session, expired/revoked session, or a disabled account.<span class="r-sig"><code>{&quot;error&quot;:&quot;not signed in&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">404</span>
+    <span class="p-desc">The caller's own profile has not switched Social on. Nothing is created, read or changed; existing circles stay on the server for when it is switched back on.<span class="r-sig"><code>{&quot;error&quot;:&quot;social is off&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">429</span>
+    <span class="p-desc">Over a per-account budget (<code>rate-limited</code>); <code>Retry-After</code> says when to try again.<span class="r-sig"><code>{&quot;error&quot;:&quot;slow down a little&quot;}</code></span></span>
   </div>
     </div>
   </div>
@@ -7578,6 +8282,702 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
     <span class="p-name">failed</span>
     <span class="p-type">integer</span>
     <span class="p-desc">Deliveries given up on; Retry sends them again.</span>
+  </div>
+</div>
+  </div>
+</details>
+
+<details class="ep sch" id="schema-SocialPerson">
+  <summary>
+    <span class="sch-name"><code>SocialPerson</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">The public part of an account for circles.</span>
+  </summary>
+  <div class="ep-body">
+<p>Never includes an e-mail or training data.</p>
+<div class="ptab">
+  <div class="prow">
+    <span class="p-name">id<em class="p-req" title="required">required</em></span>
+    <span class="p-type">string</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">name<em class="p-req" title="required">required</em></span>
+    <span class="p-type">string</span>
+    <span class="p-desc">Current account name, read when the circle is read.</span>
+  </div>
+</div>
+  </div>
+</details>
+
+<details class="ep sch" id="schema-SocialCircleSummary">
+  <summary>
+    <span class="sch-name"><code>SocialCircleSummary</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum"></span>
+  </summary>
+  <div class="ep-body">
+
+<div class="ptab">
+  <div class="prow">
+    <span class="p-name">id</span>
+    <span class="p-type">string</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">name</span>
+    <span class="p-type">string <span class="p-hint">(&le; 60 chars)</span></span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">description</span>
+    <span class="p-type">string <span class="p-hint">(&le; 320 chars)</span></span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">createdAt</span>
+    <span class="p-type">string <span class="p-hint">(date-time)</span></span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">updatedAt</span>
+    <span class="p-type">string <span class="p-hint">(date-time)</span></span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">rev</span>
+    <span class="p-type">integer</span>
+    <span class="p-desc">Increments on every circle write; send it back on PATCH.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">owner</span>
+    <span class="p-type"><a href="#schema-SocialPerson">SocialPerson</a></span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">ownerId</span>
+    <span class="p-type">string</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">role</span>
+    <span class="p-type">&quot;owner&quot; | &quot;admin&quot; | &quot;member&quot;</span>
+    <span class="p-desc">The caller's role.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">memberCount</span>
+    <span class="p-type">integer</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">pendingInviteCount</span>
+    <span class="p-type">integer</span>
+    <span class="p-desc">Only for the circle's owners and admins.</span>
+  </div>
+</div>
+  </div>
+</details>
+
+<details class="ep sch" id="schema-SocialInvitation">
+  <summary>
+    <span class="sch-name"><code>SocialInvitation</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum"></span>
+  </summary>
+  <div class="ep-body">
+
+<div class="ptab">
+  <div class="prow">
+    <span class="p-name">id</span>
+    <span class="p-type">string</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">circle</span>
+    <span class="p-type">object</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">circle.id</span>
+    <span class="p-type">string</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">circle.name</span>
+    <span class="p-type">string</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">circle.description</span>
+    <span class="p-type">string</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">circle.owner</span>
+    <span class="p-type"><a href="#schema-SocialPerson">SocialPerson</a></span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">circle.memberCount</span>
+    <span class="p-type">integer</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">circle.createdAt</span>
+    <span class="p-type">string <span class="p-hint">(date-time)</span></span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">circle.updatedAt</span>
+    <span class="p-type">string <span class="p-hint">(date-time)</span></span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">invitedBy</span>
+    <span class="p-type"><a href="#schema-SocialPerson">SocialPerson</a></span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">createdAt</span>
+    <span class="p-type">string <span class="p-hint">(date-time)</span></span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">role</span>
+    <span class="p-type">&quot;admin&quot; | &quot;member&quot;</span>
+    <span class="p-desc">The role this invitation offers. Phase 2 always invites as member.</span>
+  </div>
+</div>
+  </div>
+</details>
+
+<details class="ep sch" id="schema-SocialPendingInvitation">
+  <summary>
+    <span class="sch-name"><code>SocialPendingInvitation</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">One waiting invitation as shown inside its circle to an owner or admin.</span>
+  </summary>
+  <div class="ep-body">
+
+<div class="ptab">
+  <div class="prow">
+    <span class="p-name">id</span>
+    <span class="p-type">string</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">user</span>
+    <span class="p-type"><a href="#schema-SocialPerson">SocialPerson</a></span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">invitedBy</span>
+    <span class="p-type"><a href="#schema-SocialPerson">SocialPerson</a></span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">createdAt</span>
+    <span class="p-type">string <span class="p-hint">(date-time)</span></span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">role</span>
+    <span class="p-type">&quot;admin&quot; | &quot;member&quot;</span>
+    <span class="p-desc"></span>
+  </div>
+</div>
+  </div>
+</details>
+
+<details class="ep sch" id="schema-SocialCircleDetail">
+  <summary>
+    <span class="sch-name"><code>SocialCircleDetail</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum"></span>
+  </summary>
+  <div class="ep-body">
+
+<div class="ptab">
+  <div class="prow">
+    <span class="p-name">id</span>
+    <span class="p-type">string</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">name</span>
+    <span class="p-type">string</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">description</span>
+    <span class="p-type">string</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">createdAt</span>
+    <span class="p-type">string <span class="p-hint">(date-time)</span></span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">updatedAt</span>
+    <span class="p-type">string <span class="p-hint">(date-time)</span></span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">rev</span>
+    <span class="p-type">integer</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">owner</span>
+    <span class="p-type"><a href="#schema-SocialPerson">SocialPerson</a></span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">ownerId</span>
+    <span class="p-type">string</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">role</span>
+    <span class="p-type">&quot;owner&quot; | &quot;admin&quot; | &quot;member&quot;</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">members</span>
+    <span class="p-type">object[]</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">members[].id</span>
+    <span class="p-type">string</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">members[].name</span>
+    <span class="p-type">string</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">members[].role</span>
+    <span class="p-type">&quot;owner&quot; | &quot;admin&quot; | &quot;member&quot;</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">members[].joinedAt</span>
+    <span class="p-type">string <span class="p-hint">(date-time)</span></span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">members[].isYou</span>
+    <span class="p-type">boolean</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">invitations</span>
+    <span class="p-type"><a href="#schema-SocialPendingInvitation">SocialPendingInvitation</a>[]</span>
+    <span class="p-desc">Pending invitations for the circle's owners and admins; always empty for a member.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">counts</span>
+    <span class="p-type">object</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">counts.members</span>
+    <span class="p-type">integer</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">counts.admins</span>
+    <span class="p-type">integer</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">counts.pendingInvitations</span>
+    <span class="p-type">integer</span>
+    <span class="p-desc">Only for owners and admins.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">permissions</span>
+    <span class="p-type">object</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">permissions.canEdit</span>
+    <span class="p-type">boolean</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">permissions.canInvite</span>
+    <span class="p-type">boolean</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">permissions.canManageRoles</span>
+    <span class="p-type">boolean</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">permissions.canRemoveMembers</span>
+    <span class="p-type">boolean</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">permissions.canDelete</span>
+    <span class="p-type">boolean</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">permissions.canLeave</span>
+    <span class="p-type">boolean</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">permissions.canTransfer</span>
+    <span class="p-type">boolean</span>
+    <span class="p-desc"></span>
+  </div>
+</div>
+  </div>
+</details>
+
+<details class="ep sch" id="schema-SocialOverview">
+  <summary>
+    <span class="sch-name"><code>SocialOverview</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum"></span>
+  </summary>
+  <div class="ep-body">
+
+<div class="ptab">
+  <div class="prow">
+    <span class="p-name">stats</span>
+    <span class="p-type">object</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">stats.circles</span>
+    <span class="p-type">integer</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">stats.owned</span>
+    <span class="p-type">integer</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">stats.admin</span>
+    <span class="p-type">integer</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">stats.invitations</span>
+    <span class="p-type">integer</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">circles</span>
+    <span class="p-type"><a href="#schema-SocialCircleSummary">SocialCircleSummary</a>[]</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">invitations</span>
+    <span class="p-type"><a href="#schema-SocialInvitation">SocialInvitation</a>[]</span>
+    <span class="p-desc"></span>
+  </div>
+</div>
+  </div>
+</details>
+
+<details class="ep sch" id="schema-SocialLeaderboardPeriod">
+  <summary>
+    <span class="sch-name"><code>SocialLeaderboardPeriod</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum"></span>
+  </summary>
+  <div class="ep-body">
+
+<div class="ptab">
+  <div class="prow">
+    <span class="p-name">kind<em class="p-req" title="required">required</em></span>
+    <span class="p-type">&quot;week&quot; | &quot;month&quot;</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">start<em class="p-req" title="required">required</em></span>
+    <span class="p-type">string <span class="p-hint">(date)</span></span>
+    <span class="p-desc">First day of the period.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">end<em class="p-req" title="required">required</em></span>
+    <span class="p-type">string <span class="p-hint">(date)</span></span>
+    <span class="p-desc">Last day of the period</span>
+  </div>
+</div>
+  </div>
+</details>
+
+<details class="ep sch" id="schema-SocialLeaderboardViewer">
+  <summary>
+    <span class="sch-name"><code>SocialLeaderboardViewer</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum"></span>
+  </summary>
+  <div class="ep-body">
+
+<div class="ptab">
+  <div class="prow">
+    <span class="p-name">sharing<em class="p-req" title="required">required</em></span>
+    <span class="p-type">boolean</span>
+    <span class="p-desc">Whether the caller currently shares workout activity.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">since<em class="p-req" title="required">required</em></span>
+    <span class="p-type">string | null <span class="p-hint">(date)</span></span>
+    <span class="p-desc">The first day of the caller's current sharing consent, or null when not sharing.</span>
+  </div>
+</div>
+  </div>
+</details>
+
+<details class="ep sch" id="schema-SocialLeaderboardEntry">
+  <summary>
+    <span class="sch-name"><code>SocialLeaderboardEntry</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">One sharing member's totals for the period.</span>
+  </summary>
+  <div class="ep-body">
+<p>Never includes exercises, sets or notes.</p>
+<div class="ptab">
+  <div class="prow">
+    <span class="p-name">id<em class="p-req" title="required">required</em></span>
+    <span class="p-type">string</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">name<em class="p-req" title="required">required</em></span>
+    <span class="p-type">string</span>
+    <span class="p-desc">Current account name.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">isYou<em class="p-req" title="required">required</em></span>
+    <span class="p-type">boolean</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">overall<em class="p-req" title="required">required</em></span>
+    <span class="p-type">integer</span>
+    <span class="p-desc">Consistency plus improvement.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">consistency<em class="p-req" title="required">required</em></span>
+    <span class="p-type">integer</span>
+    <span class="p-desc">10 per active day plus 2 per longest-streak day</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">improvement<em class="p-req" title="required">required</em></span>
+    <span class="p-type">integer</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">activeDays<em class="p-req" title="required">required</em></span>
+    <span class="p-type">integer</span>
+    <span class="p-desc">Days in the period with at least one shared workout.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">longestStreak<em class="p-req" title="required">required</em></span>
+    <span class="p-type">integer</span>
+    <span class="p-desc">Longest run of consecutive active days in the period.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">workouts<em class="p-req" title="required">required</em></span>
+    <span class="p-type">integer</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">improvements<em class="p-req" title="required">required</em></span>
+    <span class="p-type">integer</span>
+    <span class="p-desc">Exercises that scored improvement points.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">volume<em class="p-req" title="required">required</em></span>
+    <span class="p-type">number</span>
+    <span class="p-desc">Sum of the saved workout volumes</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">unit<em class="p-req" title="required">required</em></span>
+    <span class="p-type">&quot;kg&quot; | &quot;lb&quot;</span>
+    <span class="p-desc"></span>
+  </div>
+</div>
+  </div>
+</details>
+
+<details class="ep sch" id="schema-SocialLeaderboardRank">
+  <summary>
+    <span class="sch-name"><code>SocialLeaderboardRank</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum"></span>
+  </summary>
+  <div class="ep-body">
+
+<div class="ptab">
+  <div class="prow">
+    <span class="p-name">userId<em class="p-req" title="required">required</em></span>
+    <span class="p-type">string</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">rank<em class="p-req" title="required">required</em></span>
+    <span class="p-type">integer</span>
+    <span class="p-desc">Equal points share a rank; the next rank is skipped.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">points<em class="p-req" title="required">required</em></span>
+    <span class="p-type">integer</span>
+    <span class="p-desc">The selected category's score.</span>
+  </div>
+</div>
+  </div>
+</details>
+
+<details class="ep sch" id="schema-SocialLeaderboardEvent">
+  <summary>
+    <span class="sch-name"><code>SocialLeaderboardEvent</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">One shared workout summary.</span>
+  </summary>
+  <div class="ep-body">
+<p>Exercises, sets, notes, photos and raw workout ids are never present.</p>
+<div class="ptab">
+  <div class="prow">
+    <span class="p-name">id<em class="p-req" title="required">required</em></span>
+    <span class="p-type">string</span>
+    <span class="p-desc">Stable opaque event id; safe to cache and compare.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">userId<em class="p-req" title="required">required</em></span>
+    <span class="p-type">string</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">date<em class="p-req" title="required">required</em></span>
+    <span class="p-type">string <span class="p-hint">(date)</span></span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">name<em class="p-req" title="required">required</em></span>
+    <span class="p-type">string <span class="p-hint">(&le; 80 chars)</span></span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">duration<em class="p-req" title="required">required</em></span>
+    <span class="p-type">integer</span>
+    <span class="p-desc">Seconds from the saved start and end.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">volume<em class="p-req" title="required">required</em></span>
+    <span class="p-type">number</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">unit<em class="p-req" title="required">required</em></span>
+    <span class="p-type">&quot;kg&quot; | &quot;lb&quot;</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">consistency<em class="p-req" title="required">required</em></span>
+    <span class="p-type">integer</span>
+    <span class="p-desc">That workout's share of consistency points</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">improvement<em class="p-req" title="required">required</em></span>
+    <span class="p-type">integer</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">points<em class="p-req" title="required">required</em></span>
+    <span class="p-type">integer</span>
+    <span class="p-desc">Consistency plus improvement for this workout.</span>
+  </div>
+</div>
+  </div>
+</details>
+
+<details class="ep sch" id="schema-SocialLeaderboard">
+  <summary>
+    <span class="sch-name"><code>SocialLeaderboard</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum"></span>
+  </summary>
+  <div class="ep-body">
+
+<div class="ptab">
+  <div class="prow">
+    <span class="p-name">circle<em class="p-req" title="required">required</em></span>
+    <span class="p-type">object</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">circle.id<em class="p-req" title="required">required</em></span>
+    <span class="p-type">string</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">circle.name<em class="p-req" title="required">required</em></span>
+    <span class="p-type">string</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">period<em class="p-req" title="required">required</em></span>
+    <span class="p-type"><a href="#schema-SocialLeaderboardPeriod">SocialLeaderboardPeriod</a></span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">viewer<em class="p-req" title="required">required</em></span>
+    <span class="p-type"><a href="#schema-SocialLeaderboardViewer">SocialLeaderboardViewer</a></span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">entries<em class="p-req" title="required">required</em></span>
+    <span class="p-type"><a href="#schema-SocialLeaderboardEntry">SocialLeaderboardEntry</a>[]</span>
+    <span class="p-desc">Sharing members, ordered by overall score and then name.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">rankings<em class="p-req" title="required">required</em></span>
+    <span class="p-type">object</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">rankings.overall<em class="p-req" title="required">required</em></span>
+    <span class="p-type"><a href="#schema-SocialLeaderboardRank">SocialLeaderboardRank</a>[]</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">rankings.consistency<em class="p-req" title="required">required</em></span>
+    <span class="p-type"><a href="#schema-SocialLeaderboardRank">SocialLeaderboardRank</a>[]</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">rankings.improvement<em class="p-req" title="required">required</em></span>
+    <span class="p-type"><a href="#schema-SocialLeaderboardRank">SocialLeaderboardRank</a>[]</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">events<em class="p-req" title="required">required</em></span>
+    <span class="p-type"><a href="#schema-SocialLeaderboardEvent">SocialLeaderboardEvent</a>[]</span>
+    <span class="p-desc">Newest shared workouts across the entries, capped at eventLimit.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">eventsTruncated<em class="p-req" title="required">required</em></span>
+    <span class="p-type">boolean</span>
+    <span class="p-desc">True when older shared events in the period were left out of the list.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">eventLimit<em class="p-req" title="required">required</em></span>
+    <span class="p-type">integer</span>
+    <span class="p-desc">Maximum number of events returned.</span>
   </div>
 </div>
   </div>

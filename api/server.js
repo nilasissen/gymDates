@@ -63,6 +63,9 @@ import { libraryConfig, publicLibraryConfig } from './library/config.js';
 import { createLibraryStore } from './library/store.js';
 import { libraryRoutes } from './library/routes.js';
 import { currentConsent } from './consent.js';
+import { createSocialStore } from './social/store.js';
+import { socialRoutes } from './social/routes.js';
+import { createActivityStore } from './social/activity-store.js';
 import { oidcConfig } from './oidc/config.js';
 import { createProvider } from './oidc/provider.js';
 import { oidcRoutes } from './oidc/routes.js';
@@ -71,6 +74,10 @@ const PORT = +(process.env.PORT || 3000);
 const DATA = process.env.DATA_DIR || '/data';
 const RP_ID = process.env.RP_ID || 'localhost';
 const ORIGIN = process.env.ORIGIN || 'http://localhost:8080';
+
+// Set with the Social routes below. Account and consent changes can reach it from earlier
+// functions, so it starts empty rather than relying on declaration order at request time.
+let socialActivityStore = null;
 const BASE_PATH = String(process.env.BASE_PATH || '').trim().replace(/\/+$/, '');
 const APP_BASE = BASE_PATH && !BASE_PATH.startsWith('/') ? '/' + BASE_PATH : BASE_PATH;
 const APP_ORIGIN = ORIGIN.replace(/\/+$/, '') + APP_BASE;
@@ -591,6 +598,10 @@ function commitState(uid, cur, state, { overRead = false, stamped = false } = {}
   // A finished workout, a record or a weigh-in the profile's integrations asked to hear about:
   // queued for delivery (integrations/outbox.js), never sent from inside this request.
   try { integrations.onStateWrite(uid, cur, state, { active: running }); } catch (e) { console.error('integrations onStateWrite', e); }
+  // Shared activity is derived from the profile, not the source of truth. An ordinary sync has
+  // nothing to withdraw, so this is cheap while consent stays on; when Social or sharing goes
+  // off it removes the cached events at once instead of waiting for a leaderboard read.
+  try { socialActivityStore?.revokeIfOff(uid, state); } catch (e) { console.error('social activity: could not withdraw', uid, e.message); }
   return { status: 200, body: { ok: true, ts: state._ts || null, rev: curRev + 1, wid: state._wid } };
 }
 // Missed-workout nudge (nudge.js): opt-in on top of the reminder, so it needs everything the
@@ -1640,6 +1651,10 @@ function removeAccount(u) {
   } catch (e) { console.error('org: could not remove', u.id, e.message); }
   // What they shared with the server stops being shared; copies others took stay theirs.
   try { library.removeUser(u.id); } catch (e) { console.error('library: could not withdraw items of', u.id, e.message); }
+  // Social circles hand ownership on (or disappear when nobody is left) and remove every invite.
+  try { socialStore.removeUser(u.id); } catch (e) { console.error('social: could not remove', u.id, e.message); }
+  // Their shared workout summaries are derived data and go with the account.
+  try { socialActivityStore?.removeUser(u.id); } catch (e) { console.error('social activity: could not remove', u.id, e.message); }
   saveDb();
 }
 
@@ -2366,6 +2381,32 @@ if (LIBRARY.on) {
   const sweepShared = () => { try { const r = libStore.sweep({ graceDays: LIBRARY.graceDays }); if (r.removed) console.log(`library: swept ${r.removed} unshared file(s)`); } catch (e) { console.error('library: sweep failed', e.message); } };
   setInterval(sweepShared, 3600000).unref();
 }
+
+/* ---------- Social circles (social/) ---------- */
+// Circles are an explicit per-profile opt-in, apart from db.json and every state document. The
+// one stored switch is S.modules.social, synced like a setting; the missing key is OFF for
+// Social so existing profiles and the "Everything" preset gain nothing until they ask.
+const socialStore = createSocialStore({
+  file: path.join(DATA, 'social.json'),
+  nameOf: id => (db.users.find(u => u.id === id) || {}).name || '',
+});
+const socialActivity = createActivityStore({ file: path.join(DATA, 'social-activity.json') });
+socialActivityStore = socialActivity;
+const socialApi = socialRoutes({
+  json, readBody, readSession, store: socialStore,
+  activityStore: socialActivity,
+  readState: id => readStateCached(id),
+  on: user => {
+    const state = readStateCached(user.id);
+    return !!(state && state.modules && state.modules.social === true);
+  },
+  userById: id => db.users.find(u => u.id === id) || null,
+  userByName: name => {
+    const key = nameKey(name);
+    return db.users.find(u => !u.disabled && nameKey(u.name) === key) || null;
+  },
+  allUsers: () => db.users,
+});
 
 /* ---------- routes ---------- */
 // A health check that only proves the port answers is the one that lies on the day it matters:
@@ -3675,6 +3716,11 @@ const routes = {
   // library/routes.js and library/moderation.js; with LIBRARY off they answer 404 'sharing-off'.
   ...library.routes,
 
+  /* ---------- Social circles ---------- */
+  // social/routes.js. Every route answers 404 'social-off' unless the caller's own synced
+  // profile switched Social on, so the data layer is unreachable while the feature is off.
+  ...socialApi,
+
   /* ---------- photos & videos ---------- */
   // Absent, not refusing, when MEDIA_UPLOADS=0: a 404 is what a server from before the feature
   // answers, and the client already treats that as "this server does not store them".
@@ -3777,6 +3823,24 @@ const server = http.createServer(async (req, res) => {
   if (lc) { key = req.method + ' /api/calendar/{token}.ics'; req.calToken = lc[1]; }
   const lu = /^\/api\/admin\/users\/([A-Za-z0-9_-]{1,64})\/sharing$/.exec(url.pathname);
   if (lu) { key = req.method + ' /api/admin/users/{uid}/sharing'; req.targetUid = lu[1]; }
+  // Social circles and invitations have ids in the path. Match the exact shapes here so the
+  // route table stays a plain lookup and the origin check sees one key for every request.
+  const sr = /^\/api\/social\/circles\/([A-Za-z0-9_-]{1,64})\/invitations\/([A-Za-z0-9_-]{1,64})\/revoke$/.exec(url.pathname);
+  if (sr) {
+    key = req.method + ' /api/social/circles/{id}/invitations/{inviteId}/revoke';
+    req.circleId = sr[1];
+    req.inviteId = sr[2];
+  }
+  const sc = /^\/api\/social\/circles\/([A-Za-z0-9_-]{1,64})(?:\/(invite|leave|transfer|role|remove|leaderboard))?$/.exec(url.pathname);
+  if (sc) {
+    key = req.method + ' /api/social/circles/{id}' + (sc[2] ? '/' + sc[2] : '');
+    req.circleId = sc[1];
+  }
+  const si = /^\/api\/social\/invitations\/([A-Za-z0-9_-]{1,64})\/(accept|decline)$/.exec(url.pathname);
+  if (si) {
+    key = req.method + ' /api/social/invitations/{inviteId}/' + si[2];
+    req.inviteId = si[1];
+  }
   const handler = routes[key];
   if (!handler) return json(res, 404, { error: 'not found' });
   if (OIDC_ONLY_SIGNUPS.has(key) && oidcOnlyRefused(res, null)) return;

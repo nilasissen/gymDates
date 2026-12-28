@@ -113,6 +113,16 @@ const Library = lazyView(() => import('./views/Library.jsx'))
 const Muscles = lazyView(() => import('./views/Muscles.jsx'))
 // The community library of the server (views/Community.jsx): only with LIBRARY=on and the module on.
 const Community = lazyView(() => import('./views/Community.jsx'))
+// Phase 0 social design-system preview: internal, already behind the future social gate, and
+// intentionally absent from the app's idle prefetch list. Its module loads only when the route
+// is opened.
+const SocialDesignPreview = lazyViewOf(() => import('./views/SocialDesignPreview.jsx'))
+// Social is an explicit opt-in: these chunks wait until someone opens the screen, so no Social
+// code is fetched for a profile that has it off.
+const Social = lazyViewOf(() => import('./views/Social.jsx'))
+const SocialCircles = lazyViewOf(() => import('./views/SocialCircles.jsx'))
+const SocialCircle = lazyViewOf(() => import('./views/SocialCircle.jsx'))
+const SocialCircleLeaderboard = lazyViewOf(() => import('./views/SocialCircleLeaderboard.jsx'))
 const SettingsRoute = lazyView(() => import('./views/Settings.jsx').then(m => ({ default: m.SettingsRoute })))
 // The app tour's overlay (components/Tour.jsx): fetched when it opens, never before.
 const loadTour = () => import('./components/Tour.jsx')
@@ -415,6 +425,13 @@ function Shell() {
       <Route path="/library" element={<Library />} />
       <Route path="/muscles" element={<Muscles />} />
       {isOn(S, 'community') && <Route path="/community" element={<Community />} />}
+      {isOn(S, 'social') && <Route path="/social/design" element={<SocialDesignPreview />} />}
+      {/* The key drops an opened circle (and its members and invitations) before a different
+          account sees it: an in-app account switch does not otherwise unmount these screens. */}
+      {isOn(S, 'social') && <Route path="/social" element={<Social key={user?.id || 'guest'} />} />}
+      {isOn(S, 'social') && <Route path="/social/circles" element={<SocialCircles key={user?.id || 'guest'} />} />}
+      {isOn(S, 'social') && <Route path="/social/circles/:id" element={<SocialCircle key={user?.id || 'guest'} />} />}
+      {isOn(S, 'social') && <Route path="/social/circles/:id/leaderboard" element={<SocialCircleLeaderboard key={user?.id || 'guest'} />} />}
       <Route path="/structural-balance" element={<StructuralBalance />} />
       <Route path="/tools" element={<Tools />} />
       <Route path="/journal" element={<Journal />} />

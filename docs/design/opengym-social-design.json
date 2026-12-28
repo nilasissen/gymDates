@@ -1,0 +1,384 @@
+{
+  "schemaVersion": "1.0.0",
+  "name": "openGym Social design system",
+  "status": "phase-3",
+  "createdOn": "2026-12-27",
+  "appVersionAtCreation": "1.4.7",
+  "authority": {
+    "implementationSource": "frontend/src/social/social.css",
+    "designSource": "docs/design/opengym-social-design.json",
+    "existingThemeSource": "frontend/src/index.css",
+    "componentRoot": "frontend/src/social/components",
+    "previewPage": "frontend/src/views/SocialDesignPreview.jsx",
+    "previewRoute": "/social/design",
+    "apiRoutes": "api/social/routes.js",
+    "apiStore": "api/social/store.js",
+    "apiActivity": "api/social/activity.js, api/social/activity-store.js, api/social/leaderboard.js",
+    "circleUi": "frontend/src/views/Social.jsx, frontend/src/views/SocialCircles.jsx, frontend/src/views/SocialCircle.jsx",
+    "leaderboardUi": "frontend/src/views/SocialCircleLeaderboard.jsx, frontend/src/lib/social-activity.js"
+  },
+  "module": {
+    "id": "social",
+    "title": "Social",
+    "placement": "Settings → Social, then dedicated Social screens; not a bottom tab",
+    "optional": true,
+    "isolated": true,
+    "defaultEnabled": false,
+    "registrationPhase": "phase-2",
+    "phase0State": "module id reserved and preview route guarded with isOn(S, 'social'); no existing module defaults, presets, settings rows or navigation entries are changed in Phase 0",
+    "phase2State": "Standalone Phase 2 install: Social is not added to MODULES, presets or the bottom tab. Its own Settings row is always available to signed-in accounts; that page is the opt-in switch. Existing module defaults and routes are unchanged.",
+    "phase3State": "Phase 3 adds a second explicit choice, S.socialActivity, for workout sharing. Circles remain private to their members. Sharing is off until the person turns it on while Social is on, and starts on that local day. Turning Social or workout sharing off removes the derived activity and clears the consent.",
+    "defaultHandling": "Implemented: isOn(S, 'social') treats a missing value as off, while every existing module keeps its old missing-is-on rule. The setting is S.modules.social, synced like any other module choice and written only by setSocialEnabled().",
+    "offBehavior": "While Social is off, no Social API, product screen, side effect, notification or background sync runs. The Settings → Social opt-in page and its Settings row stay available to signed-in accounts so the feature can be turned on; that page makes no Social API request. Existing openGym surfaces must render and behave as before."
+  },
+  "principles": [
+    "Social is an additive layer over openGym. The existing workout, plan, stats, library, auth, sync, offline and mobile behavior is the foundation.",
+    "Reuse the existing app tokens and theme system; do not replace them or introduce a second visual theme.",
+    "Keep social styles scoped under social-prefixed selectors and social-prefixed custom properties.",
+    "Prefer new social components, routes, API namespaces, data and services over edits to shared core code.",
+    "Use plain, direct copy. Do not use em dashes in user-facing text.",
+    "Use the existing Icon component. Do not use emoji as interface chrome.",
+    "Interactive targets are at least 44 px. Focus-visible and reduced-motion behavior are required.",
+    "Privacy, blocking, reporting and consent states must be explicit, not inferred from color alone."
+  ],
+  "tokens": {
+    "color": {
+      "social-surface-page": "var(--bg)",
+      "social-surface-card": "var(--surface)",
+      "social-surface-nested": "var(--surface-2)",
+      "social-surface-control": "var(--surface-3)",
+      "social-surface-raised": "var(--surface-raised)",
+      "social-border": "var(--sep)",
+      "social-border-soft": "var(--sep-op)",
+      "social-text-primary": "var(--label)",
+      "social-text-secondary": "var(--label-2)",
+      "social-text-placeholder": "var(--label-3)",
+      "social-accent": "var(--acc)",
+      "social-accent-strong": "var(--acc-2)",
+      "social-accent-soft": "var(--acc-soft)",
+      "social-accent-line": "var(--acc-line)",
+      "social-accent-ink": "var(--acc-ink)",
+      "social-on-accent": "var(--on-acc)",
+      "social-success-ink": "var(--green-ink)",
+      "social-warning-ink": "var(--orange-ink)",
+      "social-danger-ink": "var(--red-ink)",
+      "social-focus": "var(--acc-ink)",
+      "social-presence-online": "var(--green-ink)",
+      "social-presence-offline": "var(--label-2)",
+      "social-press-fill": "var(--press-fill)",
+      "social-raised-line": "var(--raised-line)"
+    },
+    "spacing": {
+      "social-space-1": "4px",
+      "social-space-2": "8px",
+      "social-space-3": "12px",
+      "social-space-4": "16px",
+      "social-space-5": "20px",
+      "social-space-6": "24px",
+      "social-space-8": "32px"
+    },
+    "radius": {
+      "social-radius-sm": "var(--r-sm)",
+      "social-radius-md": "var(--r)",
+      "social-radius-lg": "var(--r-card)",
+      "social-radius-pill": "999px"
+    },
+    "typography": {
+      "social-text-caption": "var(--fs-caption)",
+      "social-text-footnote": "var(--fs-footnote)",
+      "social-text-subhead": "var(--fs-subhead)",
+      "social-text-body": "var(--fs-body)",
+      "social-text-title": "var(--fs-title3)",
+      "social-text-page": "var(--fs-large)",
+      "social-line-tight": "var(--lh-tight)",
+      "social-line-body": "var(--lh-body)",
+      "social-line-small": "var(--lh-small)"
+    },
+    "motion": {
+      "social-motion-fast": "var(--fast)",
+      "social-motion-med": "var(--med)",
+      "social-ease": "var(--ease)",
+      "social-press-scale": "var(--press-scale)"
+    },
+    "sizing": {
+      "social-hairline": "var(--hair)",
+      "social-target-min": "44px",
+      "social-avatar-sm": "32px",
+      "social-avatar-md": "40px",
+      "social-avatar-lg": "56px",
+      "social-avatar-xl": "80px"
+    },
+    "layout": {
+      "social-content-max": "560px",
+      "social-wide-max": "1080px"
+    }
+  },
+  "breakpoints": {
+    "sm": "480px",
+    "md": "720px",
+    "lg": "900px",
+    "xl": "1080px"
+  },
+  "components": [
+    {
+      "name": "SocialButton",
+      "file": "frontend/src/social/components/SocialButton.jsx",
+      "phase": "0",
+      "variants": ["primary", "secondary", "quiet", "danger"],
+      "sizes": ["sm", "md"],
+      "supports": ["icon", "iconAfter", "block", "disabled", "native button attributes"],
+      "notes": "Minimum target is the social-target-min token in both sizes. Variants only change surface and text; focus and press behavior are shared."
+    },
+    {
+      "name": "SocialAvatar",
+      "file": "frontend/src/social/components/SocialAvatar.jsx",
+      "phase": "0",
+      "sizes": ["sm", "md", "lg", "xl"],
+      "supports": ["src", "name", "alt", "status", "statusLabel", "decorative"],
+      "notes": "Falls back to the initial, then the person icon. Presence uses a text label exposed through the accessible name, not color alone."
+    },
+    {
+      "name": "SocialCard",
+      "file": "frontend/src/social/components/SocialCard.jsx",
+      "phase": "0",
+      "tones": ["default", "nested", "accent"],
+      "paddings": ["regular", "compact"],
+      "notes": "Generic container for social content. Callers provide the heading and semantic element."
+    },
+    {
+      "name": "SocialBadge",
+      "file": "frontend/src/social/components/SocialBadge.jsx",
+      "phase": "0",
+      "tones": ["neutral", "accent", "success", "warning", "danger"],
+      "supports": ["icon"],
+      "notes": "Text always carries the meaning; color is secondary."
+    },
+    {
+      "name": "SocialField",
+      "file": "frontend/src/social/components/SocialField.jsx",
+      "phase": "0",
+      "supports": ["label", "hint", "error", "child field"],
+      "notes": "Wraps the app's existing field components. It injects the id, aria-describedby and aria-invalid into a single child input or textarea."
+    },
+    {
+      "name": "SocialNotice",
+      "file": "frontend/src/social/components/SocialNotice.jsx",
+      "phase": "0",
+      "tones": ["info", "accent", "warning", "danger"],
+      "supports": ["icon", "title", "children"],
+      "notes": "Used for privacy, safety, moderation and product information. A caller can add role=alert when the message is live."
+    },
+    {
+      "name": "SocialEmptyState",
+      "file": "frontend/src/social/components/SocialEmptyState.jsx",
+      "phase": "0",
+      "supports": ["icon", "title", "children", "action"],
+      "notes": "Used for empty friends, search and inbox states. The action is supplied by the caller."
+    },
+    {
+      "name": "SocialPersonRow",
+      "file": "frontend/src/social/components/SocialPersonRow.jsx",
+      "phase": "0",
+      "supports": ["name", "meta", "avatar", "avatarStatus", "avatarStatusLabel", "actions"],
+      "notes": "Reusable row for profiles, friend lists and discovery. The avatar is decorative beside the visible name; presence text is still exposed."
+    }
+  ],
+  "patterns": {
+    "profileSummary": {
+      "phase": "phase-1",
+      "composition": ["SocialAvatar xl", "name", "handle", "SocialBadge privacy", "SocialButton primary"],
+      "rules": "Privacy and action state are visible before any add, message or block action."
+    },
+    "personRow": {
+      "phase": "phase-1",
+      "composition": ["SocialPersonRow", "SocialButton sm"],
+      "rules": "Actions sit at the trailing edge and never shrink the name. One row has one primary action."
+    },
+    "privacyNotice": {
+      "phase": "phase-1",
+      "composition": ["SocialNotice accent", "lock icon", "plain-language title"],
+      "rules": "State exactly who can see what and how to change it."
+    },
+    "blockReport": {
+      "phase": "phase-1",
+      "composition": ["SocialButton danger", "SocialNotice warning or danger"],
+      "rules": "Blocking and reporting are distinct actions. Reporting must not imply a second block unless the user chooses it."
+    },
+    "emptyState": {
+      "phase": "phase-1",
+      "composition": ["SocialEmptyState", "SocialButton primary"],
+      "rules": "Say why the space is empty and offer one next action."
+    }
+  },
+  "theming": {
+    "inheritance": "Every social color is an alias of an existing openGym token. Light, dark, accent, increased-contrast and seasonal behavior therefore continue to follow the profile.",
+    "noGlobalOverrides": "Phase 0 does not redefine an existing openGym variable, selector or component class.",
+    "supportedThemes": ["dark", "light"],
+    "supportedAccents": "All existing profile accents.",
+    "verification": "The preview page inherits the active theme and accent. The social stylesheet is parsed by tests to enforce token aliases and social-only selectors."
+  },
+  "accessibility": {
+    "contrast": {
+      "text": "4.5:1",
+      "largeText": "3:1",
+      "controlsAndGraphics": "3:1"
+    },
+    "focus": "Every interactive social control keeps a visible :focus-visible outline using the existing accent ink.",
+    "targets": "Social buttons, rows and actions are at least 44 px high.",
+    "motion": "Transitions are limited to transform, background and opacity; reduced-motion turns off nonessential transform animation.",
+    "colorMeaning": "Badges, presence and notices always include text or an accessible name.",
+    "structure": "Labels, hints and errors are associated with the child input through standard HTML attributes."
+  },
+  "content": {
+    "language": "Product strings use the existing t() system and every locale pack. The standalone Circles and Phase 3 leaderboard screens are translated in all 29 packs.",
+    "phase0Preview": "The internal preview uses English sample copy only; it is not a product navigation surface.",
+    "voice": "Plain, direct, short. No em dashes. Avoid blame, hype and certainty about another person's identity or intent.",
+    "privacy": "Describe the data visibility in concrete terms: who can see it and how to change it."
+  },
+  "isolation": [
+    "No existing workout, training, plan, stats, library, auth, session, sync, offline or mobile code is imported into social business logic in Phase 0.",
+    "No existing API route or response shape is changed in Phase 0.",
+    "No existing stored field is changed, removed or reinterpreted in Phase 0.",
+    "The social stylesheet contains only :root social-prefixed token declarations and social-prefixed selectors.",
+    "The preview is lazy-loaded, so its component code does not enter the initial JavaScript bundle.",
+    "The preview route is guarded by isOn(S, 'social') for forward compatibility; the module registration and off-state behavior are Phase 1 work."
+  ],
+  "dataAndApi": {
+    "phase0": "No new API endpoint, storage document, sync field, migration or background job is introduced.",
+    "phase1Rule": "Social data must be additive and versioned. Existing state documents and API contracts must continue to work, and disabling social must not delete or reinterpret existing data.",
+    "phase2": "Circles, memberships and invitations live in DATA_DIR/social.json, outside db.json and every state document. schemaVersion is 1 and every circle carries a revision. Reads of a missing file create nothing; an unreadable or newer file is answered with 503 and never overwritten. Account deletion removes the person from Social and hands owned circles on. The server gate and the client gate both require the profile's explicit synced opt-in.",
+    "phase3": "Workout activity is a derived cache in DATA_DIR/social-activity.json, separate from both social.json and every profile. schemaVersion is 1. Reads of a missing file create nothing; an unreadable or newer file is answered with 503 and never overwritten. The one profile field is S.socialActivity: { share, version, since, at }. The server and client require Social on, share === true, version 1, a real since day and a sharing time not older than the latest Social change. Enabling starts on the person's local day; re-enabling starts a new day. No workout dated before that sharing day is backfilled. A one-workout event holds only an opaque stable id, date, workout name, duration, total volume, improvement points and improvement count. Exercises, sets, notes, photos and raw workout ids never enter the store or an API response. Recomputing the same profile revision returns the same events and does not append. A consent withdrawal, Social off or account deletion removes the profile's derived record.",
+    "rollback": "Phase 0 rollback is deletion of the new design JSON, social stylesheet, social component folder, preview page, the lazy route and the stylesheet import. No data migration is involved.",
+    "phase2Rollback": "Switch Social off for every profile to stop all requests and hide every Social screen while keeping circles, members and invitations. To remove the code as well, remove the social routes, the Social screens and Settings page, the four Social settings/route declarations, the social module special case, the API Dockerfile directory line and the generated API operations; delete DATA_DIR/social.json only after taking a copy. db.json, every state document, workouts and the existing module choices need no rollback.",
+    "phase3Rollback": "Turn workout sharing off for every profile. The next sync removes that profile's social-activity.json record, and Social remains usable without leaderboard entries. To remove the code as well, remove the leaderboard route, activity derivation/store/scoring modules, the leaderboard screen and link, the sharing switch, the social-activity profile field and the generated API operations. Delete DATA_DIR/social-activity.json only after taking a copy. Workouts, circles, db.json, other state fields and existing modules need no rollback."
+  },
+  "phaseScope": {
+    "phase0": [
+      "Repository audit and baseline",
+      "Centralized social design JSON",
+      "Scoped social token integration",
+      "Reusable social components",
+      "Design-system preview page",
+      "Theme and existing-screen validation",
+      "Regression tests for the Phase 0 additions"
+    ],
+    "phase1": [
+      "Social profiles",
+      "Profile editing",
+      "Profile photos",
+      "Profile privacy",
+      "User discovery",
+      "Friend requests",
+      "Friend management",
+      "Blocking and reporting"
+    ],
+    "phase2": [
+      "Circle creation and listing",
+      "Invitations and invitee accept/decline",
+      "Membership and leaving",
+      "Owner, admin and member roles",
+      "Circle detail pages",
+      "Social and circle dashboards"
+    ],
+    "phase3": [
+      "Existing workout integration",
+      "Activity events",
+      "Idempotency",
+      "Scoring engine",
+      "Consistency points",
+      "Personal improvement scoring",
+      "Weekly and monthly leaderboards",
+      "Score breakdown",
+      "Category rankings"
+    ],
+    "notInPhase3": [
+      "Phase 1 profiles, friend requests, blocking or reporting (none exists in this checkout)",
+      "Feed posts, photos, videos, likes or comments",
+      "Challenges and achievements",
+      "Notifications and reporting",
+      "Final security, performance and mobile QA",
+      "Phase 4"
+    ],
+    "notInPhase2": [
+      "Social profiles and friend requests (no Phase 1 implementation was present in this checkout)",
+      "Workout activity, scoring or leaderboards",
+      "Feed posts, photos, videos, likes or comments",
+      "Challenges and achievements",
+      "Notifications and reports",
+      "Final security, performance and mobile QA"
+    ],
+    "notInPhase0": [
+      "Social profiles",
+      "Friends",
+      "Social API endpoints",
+      "Social storage or migrations",
+      "The social module setting",
+      "Changes to existing navigation, workout or account behavior"
+    ]
+  },
+  "phase3": {
+    "status": "implemented and awaiting approval",
+    "sharing": {
+      "field": "S.socialActivity",
+      "shape": "{ share: boolean, version: 1, since: 'YYYY-MM-DD', at: epochMillis }",
+      "effectiveWhen": "Social is on, share is true, version is 1 and since is a real calendar day.",
+      "default": "Off. Existing profiles have no sharing record and gain no activity until they turn it on in Settings.",
+      "start": "The local day of the switch. An off record clears since; turning sharing on again starts a new local day. No workout dated before that day is backfilled. Sharing is day-based, so a workout logged earlier on the same local day is included.",
+      "withdrawal": "Turning workout sharing or Social off writes an off record. The next state sync removes that profile's derived activity. Account deletion removes it too.",
+      "sync": "The updated client clears sharing on either Social transition. Both server and client also treat a sharing record whose at time is older than the latest Social edit as stale. A device that predates the sharing field therefore cannot revive it by turning Social off and on; an updated client writes a fresh consent and start day when sharing is switched on again."
+    },
+    "events": {
+      "derivedFrom": "Each saved finished workout in S.workouts whose day is on or after since, oldest first.",
+      "idempotency": "The stable opaque event id is derived from the owner and the workout key. The cache is replaced from the current profile, never appended. The same server profile write id reuses the stored events without rewriting. A workout without an id uses a deterministic fallback key.",
+      "storeFields": ["opaque id", "date", "workout name", "duration in seconds", "saved total volume", "improvement points", "improvement count", "ordering number"],
+      "apiEventFields": ["opaque id", "member id", "date", "workout name", "duration", "volume", "unit", "consistency points", "improvement points", "total points"],
+      "neverShared": ["exercises", "sets", "reps", "loads", "notes", "photos", "raw workout ids", "body weight", "equipment"],
+      "volume": "The total Finish saved on the workout, in that profile's unit. The server does not recalculate bodyweight, bands or dumbbell rules.",
+      "duration": "The saved end minus start, in seconds."
+    },
+    "periods": {
+      "week": "Monday to Sunday, independent of the viewer's week start, so every member ranks the same days.",
+      "month": "A calendar month.",
+      "query": "period=week|month&date=YYYY-MM-DD. date is required and must be a real local day inside the requested period."
+    },
+    "scoring": {
+      "consistency": "10 * active days + 2 * min(longest consecutive active days, 7).",
+      "activeDay": "A day in the period with at least one shared workout.",
+      "improvement": "For each exercise, compare the best completed working-set Epley estimate in the workout with that person's earlier shared best. Whole-percent gains are floored, at most 20 points for an exercise and at most 30 for one workout. Completed working sets of 1 to 12 reps count. Rest-pause sets use their activation reps and cluster sets their biggest mini-set, as openGym's own one-rep-max estimate does. Warm-ups, timed or cardio sets, the first time an exercise appears and assisted exercises score 0.",
+      "overall": "Consistency plus improvement.",
+      "eventPoints": "10 points go to the first shared workout of each active day, 2 bonus points to the first shared workout of each longest-streak day up to 7 days, plus that workout's improvement points. The shared workout points therefore add up to the member's overall score.",
+      "categories": ["overall", "consistency", "improvement"],
+      "ties": "Equal points in a category share a rank. Names order the tie. Entries are ordered by overall score, then name.",
+      "provenance": "Activity comes from the existing saved workouts. No workout, plan, stat or progress rule is changed."
+    },
+    "privacy": {
+      "readers": "Only a current circle member whose own profile has Social on.",
+      "participants": "Enabled circle members whose profile has Social on and an effective sharing consent. A sharing member with no workouts in the period still appears with zero points.",
+      "nonSharers": "Their workouts are never derived into events or returned, and they are not named or counted in the response. A circle member who already knows the membership can notice that someone is absent from a period's entries. The viewer who does not share gets an off status and a Settings link.",
+      "server": "The server independently checks membership, account state, Social, consent, workout dates, periods and every returned field."
+    },
+    "limits": {
+      "eventName": 80,
+      "activityList": 100,
+      "circleMembers": 200,
+      "eventListTruncation": "Only the newest activity rows are left out when truncated. Totals, breakdowns and ranks always use every shared workout in the period."
+    },
+    "ui": {
+      "route": "/social/circles/:id/leaderboard",
+      "link": "A Leaderboard action on the circle detail header.",
+      "tabs": ["Week", "Month"],
+      "rankingCategories": ["Overall", "Consistency", "Improvement"],
+      "shows": ["period navigation", "ranked members", "selected category points", "consistency and improvement breakdown", "active days, longest streak, workouts, improvements and volume", "shared workout summaries", "the scoring method", "a sharing-off notice with a Settings link"],
+      "settings": "Settings → Social has a separate Share workout activity switch, the field list, who can see it, the start-day rule and the withdrawal rule. The switch is disabled while Social is off."
+    },
+    "phase4Boundary": "Phase 4 has not been started. This phase adds no feed, media posts, challenges, achievements, notifications, profiles, friend requests, blocking, reporting, final QA or other Phase 4 work."
+  },
+  "preview": {
+    "route": "/social/design",
+    "navigationEntry": false,
+    "lazyLoaded": true,
+    "idlePrefetched": false,
+    "purpose": "Inspect social tokens and every Phase 0 component in the running app theme.",
+    "copy": "English sample content only."
+  }
+}

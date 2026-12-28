@@ -203,6 +203,14 @@ tags:
       it and when. Importing copies the item into your own profile. Reports, admin review
       (`SHARE_REVIEW=on`), removal and bans are all logged. The built-in exercise media can
       never be shared (blocked by SHA-256). Every route spends a per-account budget.
+  - name: social
+    description: >-
+      Optional Social circles. Every route answers 404 `social-off` unless the signed-in
+      profile itself has switched Social on in Settings (the synced `modules.social` setting;
+      a missing key is off). Circles live in a separate versioned `social.json`; names come
+      from the account table and no training data is read. Members see the member list and
+      owners/admins also see pending invitations. Outsiders get 404 rather than learning a
+      circle exists. Writes spend a per-profile budget (429 `rate-limited`).
   - name: tokens
     description: >-
       Scoped tokens (docs/API_TOKENS.md): a key a profile makes in Settings for one program, an
@@ -2755,6 +2763,554 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
               example: { error: "too many uploads, try again later", code: "locked", retryAfter: 1200 }
+
+  /api/social:
+    get:
+      tags: [social]
+      operationId: socialOverview
+      summary: The caller's Social dashboard
+      description: |
+        Their circles, role counts and pending invitations. Every call requires both a session
+        and the profile's Social opt-in. Invitations here are only the caller's own.
+      responses:
+        '200':
+          description: The dashboard.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SocialOverview' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/SocialOff' }
+
+  /api/social/circles:
+    get:
+      tags: [social]
+      operationId: listSocialCircles
+      summary: List the circles the caller belongs to
+      responses:
+        '200':
+          description: The caller's circles, newest activity first.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  circles:
+                    type: array
+                    items: { $ref: '#/components/schemas/SocialCircleSummary' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/SocialOff' }
+    post:
+      tags: [social]
+      operationId: createSocialCircle
+      summary: Create a circle
+      description: The caller becomes its owner. Names are unique per server by account name, not per circle.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 60 }
+                description: { type: string, maxLength: 320 }
+      responses:
+        '200':
+          description: The new circle, with the caller as owner.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  circle: { $ref: '#/components/schemas/SocialCircleDetail' }
+        '400':
+          description: The name is missing or too long, or the description is too long.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/SocialOff' }
+        '409':
+          description: The profile already owns or belongs to as many circles as this server takes.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /api/social/circles/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      tags: [social]
+      operationId: getSocialCircle
+      summary: One circle's dashboard, members, invitations and permissions
+      description: Only a member may read it. An outsider gets 404, never the circle's name. A plain member's invitation list is empty.
+      responses:
+        '200':
+          description: The circle.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  circle: { $ref: '#/components/schemas/SocialCircleDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/SocialUnavailable' }
+    patch:
+      tags: [social]
+      operationId: updateSocialCircle
+      summary: Rename a circle or change its description
+      description: Owners and admins. Send the circle `rev` from the copy being edited; a newer circle answers 409.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string, minLength: 1, maxLength: 60 }
+                description: { type: string, maxLength: 320 }
+                rev: { type: integer, description: Optional optimistic check. }
+      responses:
+        '200':
+          description: The updated circle.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  circle: { $ref: '#/components/schemas/SocialCircleDetail' }
+        '400':
+          description: The name or description is not valid.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403':
+          description: A plain member tried to edit.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '404': { $ref: '#/components/responses/SocialUnavailable' }
+        '409':
+          description: The circle changed since the supplied `rev`.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: "the circle changed", code: "circle-changed" }
+        '429': { $ref: '#/components/responses/RateLimited' }
+    delete:
+      tags: [social]
+      operationId: deleteSocialCircle
+      summary: Delete a circle
+      description: Owners only. The circle, its memberships and pending invitations are removed for everyone and the caller leaves its page.
+      responses:
+        '200':
+          description: Deleted.
+          content:
+            application/json:
+              schema: { type: object, properties: { ok: { type: boolean, const: true } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403':
+          description: Not the owner.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '404': { $ref: '#/components/responses/SocialUnavailable' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /api/social/circles/{id}/invite:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [social]
+      operationId: inviteToSocialCircle
+      summary: Invite an account to a circle
+      description: Owners and admins. Give either a `userId` from the people search or the exact account `name`. The invitation is a request; the person joins only by accepting. A pending invitation can be revoked.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                userId: { type: string }
+                name: { type: string, description: Exact account name, matched like a sign-in name. }
+      responses:
+        '200':
+          description: The circle, now with the pending invitation.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  circle: { $ref: '#/components/schemas/SocialCircleDetail' }
+        '400':
+          description: The invitation is for the caller themselves.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403':
+          description: A plain member tried to invite.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '404':
+          description: The circle is not the caller's (including Social off), or no enabled account has that name or id.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '409':
+          description: Already a member, an invitation is already pending, the circle is full, or the invitee has too many pending invitations.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /api/social/circles/{id}/leave:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [social]
+      operationId: leaveSocialCircle
+      summary: Leave a circle
+      description: Members and admins may leave. The owner must transfer ownership or delete the circle first, so a circle never loses its owner accidentally.
+      responses:
+        '200':
+          description: Left.
+          content:
+            application/json:
+              schema: { type: object, properties: { ok: { type: boolean, const: true } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/SocialUnavailable' }
+        '409':
+          description: The caller owns the circle and has to transfer ownership or delete it.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              example: { error: "transfer ownership before leaving", code: "owner-transfer" }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /api/social/circles/{id}/transfer:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [social]
+      operationId: transferSocialCircle
+      summary: Transfer ownership of a circle
+      description: Owners only, to an existing member. The old owner becomes an admin.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [userId]
+              properties:
+                userId: { type: string, description: A current member, not the caller. }
+      responses:
+        '200':
+          description: The circle with its new owner.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  circle: { $ref: '#/components/schemas/SocialCircleDetail' }
+        '400':
+          description: The caller already owns the circle.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403':
+          description: Not the owner.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '404':
+          description: The circle or target member is not there.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /api/social/circles/{id}/role:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [social]
+      operationId: setSocialCircleRole
+      summary: Make a member an admin, or an admin a member
+      description: Owners only. The owner's own role is changed by transfer, never here. Admins can invite, edit and remove plain members, but cannot change roles, remove another admin or delete the circle.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [userId, role]
+              properties:
+                userId: { type: string, description: An existing member who is not the owner. }
+                role: { type: string, enum: [admin, member] }
+      responses:
+        '200':
+          description: The circle with the new role.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  circle: { $ref: '#/components/schemas/SocialCircleDetail' }
+        '400':
+          description: The role is not admin or member.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403':
+          description: Not the owner.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '404':
+          description: The circle or target member is not there.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '409':
+          description: The target is the owner; ownership changes only by transfer.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /api/social/circles/{id}/remove:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [social]
+      operationId: removeSocialCircleMember
+      summary: Remove a member from a circle
+      description: Owners and admins. An admin may remove only plain members; an owner may remove members and admins. The owner cannot be removed.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [userId]
+              properties:
+                userId: { type: string, description: A current member who is not the owner. }
+      responses:
+        '200':
+          description: The circle without that member.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  circle: { $ref: '#/components/schemas/SocialCircleDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403':
+          description: A member tried to remove someone, or an admin tried to remove an admin.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '404':
+          description: The circle or target member is not there.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '409':
+          description: The target is the owner.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /api/social/circles/{id}/leaderboard:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      tags: [social]
+      operationId: getSocialCircleLeaderboard
+      summary: Weekly or monthly rankings for one circle
+      description: |
+        Only a member may read it. A member appears only while their account is enabled, their
+        profile has Social on and they have explicitly agreed to share workout activity. The
+        caller does not have to share to look. Members who do not share are not named, not
+        counted and never have workout data returned. Someone who already knows the circle's
+        membership can of course notice that a person is absent from a period's entries. A
+        sharing consent recorded before the profile's latest Social enable is stale and is
+        ignored.
+
+        Weeks run Monday to Sunday. Months are calendar months. `date` must be a real YYYY-MM-DD
+        day and is required because the requester's local day is not known on the server. The
+        period defaults to `week`.
+
+        For each member and period: consistency is 10 points per active day plus 2 per day of
+        their longest streak, up to 7 streak days; improvement is the sum of workout improvement
+        points; overall is consistency plus improvement. An active day is a day with at least one
+        shared workout. Improvement compares the best completed working-set Epley estimate for
+        each exercise with that person's earlier shared best: up to 20 points per exercise and up
+        to 30 per workout. Warm-ups, sets outside 1 to 12 reps, the first time an exercise
+        appears, and assisted exercises do not score improvement. Rest-pause sets estimate from
+        their activation reps and cluster sets from their biggest mini-set, as openGym's own
+        one-rep-max estimate does.
+
+        The response contains no exercises, sets, notes or raw workout ids. Workout names, dates,
+        durations, total volume and points are the only per-workout data returned. The activity
+        list is capped; totals and rankings still use every shared workout in the period.
+      parameters:
+        - name: period
+          in: query
+          required: false
+          schema: { type: string, enum: [week, month], default: week }
+        - name: date
+          in: query
+          required: true
+          schema: { type: string, format: date }
+          description: Any real YYYY-MM-DD day in the requested period, in the caller's local calendar.
+      responses:
+        '200':
+          description: Rankings, score breakdowns and the most recent shared workouts in the period.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SocialLeaderboard' }
+        '400':
+          description: The period is not week or month, or the date is missing or not a real calendar day.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+              examples:
+                period: { value: { error: "period must be week or month", code: "invalid-period" } }
+                date: { value: { error: "date must be a real YYYY-MM-DD day", code: "invalid-date" } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/SocialUnavailable' }
+
+  /api/social/circles/{id}/invitations/{inviteId}/revoke:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+      - { name: inviteId, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [social]
+      operationId: revokeSocialInvitation
+      summary: Revoke a pending invitation
+      description: Owners and admins. Only a pending invitation can be revoked; one already accepted is gone from that list.
+      responses:
+        '200':
+          description: The circle without that invitation.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  circle: { $ref: '#/components/schemas/SocialCircleDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403':
+          description: A plain member tried to revoke an invitation.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '404':
+          description: The circle, invitation or permission is not there.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /api/social/invitations/{inviteId}/accept:
+    parameters:
+      - { name: inviteId, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [social]
+      operationId: acceptSocialInvitation
+      summary: Accept one of the caller's invitations
+      description: Joins the circle as a member and removes the invitation. Only the invited account can use it.
+      responses:
+        '200':
+          description: The circle the caller just joined.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  circle: { $ref: '#/components/schemas/SocialCircleDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404':
+          description: The invitation is not this account's, or is no longer pending, or Social is off.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '409':
+          description: The circle is full or the caller already belongs to as many circles as this server takes.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /api/social/invitations/{inviteId}/decline:
+    parameters:
+      - { name: inviteId, in: path, required: true, schema: { type: string } }
+    post:
+      tags: [social]
+      operationId: declineSocialInvitation
+      summary: Decline one of the caller's invitations
+      description: Removes the invitation without joining. The circle may invite the account again later.
+      responses:
+        '200':
+          description: Declined.
+          content:
+            application/json:
+              schema: { type: object, properties: { ok: { type: boolean, const: true } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404':
+          description: The invitation is not this account's, or is no longer pending, or Social is off.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /api/social/people:
+    get:
+      tags: [social]
+      operationId: searchSocialPeople
+      summary: Find an account to invite by name
+      description: |
+        Case-insensitive name search across enabled accounts on this server, at most 20 answers.
+        Only id and display name are returned: never an e-mail, sign-in state, workout, role or
+        presence. The caller and disabled accounts are excluded. A query under two characters is
+        an empty list. Searches spend a per-profile budget (90 a minute).
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema: { type: string, maxLength: 80 }
+          description: Two or more characters of the account name.
+      responses:
+        '200':
+          description: Matching accounts, up to 20, starting with prefix matches.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  people:
+                    type: array
+                    items: { $ref: '#/components/schemas/SocialPerson' }
+        '400':
+          description: The query is over 80 characters.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/SocialOff' }
+        '429': { $ref: '#/components/responses/RateLimited' }
 
   /api/shared:
     get:
@@ -6079,6 +6635,24 @@ components:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
           example: { error: "the community library is off on this server", code: "sharing-off" }
+    SocialOff:
+      description: >-
+        The caller's own profile has not switched Social on. Nothing is created, read or
+        changed; existing circles stay on the server for when it is switched back on.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { error: "social is off", code: "social-off" }
+    SocialUnavailable:
+      description: >-
+        Social is off, or the circle, invitation or member is not there or is not the caller's.
+        A membership check and a missing circle deliberately look alike.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          examples:
+            off: { value: { error: "social is off", code: "social-off" } }
+            missing: { value: { error: "circle not found", code: "circle-not-found" } }
     RateLimited:
       description: Over a per-account budget (`rate-limited`); `Retry-After` says when to try again.
       headers:
@@ -6251,6 +6825,213 @@ components:
         failures: { type: integer, description: Failed attempts since the last success. }
         queued: { type: integer }
         failed: { type: integer, description: Deliveries given up on; Retry sends them again. }
+
+    SocialPerson:
+      type: object
+      description: The public part of an account for circles. Never includes an e-mail or training data.
+      required: [id, name]
+      properties:
+        id: { type: string }
+        name: { type: string, description: 'Current account name, read when the circle is read.' }
+
+    SocialCircleSummary:
+      type: object
+      properties:
+        id: { type: string, example: c_abcdefghijklmnop }
+        name: { type: string, maxLength: 60 }
+        description: { type: string, maxLength: 320 }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        rev: { type: integer, description: Increments on every circle write; send it back on PATCH. }
+        owner: { $ref: '#/components/schemas/SocialPerson' }
+        ownerId: { type: string }
+        role: { type: string, enum: [owner, admin, member], description: The caller's role. }
+        memberCount: { type: integer }
+        pendingInviteCount: { type: integer, description: Only for the circle's owners and admins. }
+
+    SocialInvitation:
+      type: object
+      properties:
+        id: { type: string }
+        circle:
+          type: object
+          properties:
+            id: { type: string }
+            name: { type: string }
+            description: { type: string }
+            owner: { $ref: '#/components/schemas/SocialPerson' }
+            memberCount: { type: integer }
+            createdAt: { type: string, format: date-time }
+            updatedAt: { type: string, format: date-time }
+        invitedBy: { $ref: '#/components/schemas/SocialPerson' }
+        createdAt: { type: string, format: date-time }
+        role: { type: string, enum: [admin, member], description: The role this invitation offers. Phase 2 always invites as member. }
+
+    SocialPendingInvitation:
+      type: object
+      description: One waiting invitation as shown inside its circle to an owner or admin.
+      properties:
+        id: { type: string }
+        user: { $ref: '#/components/schemas/SocialPerson' }
+        invitedBy: { $ref: '#/components/schemas/SocialPerson' }
+        createdAt: { type: string, format: date-time }
+        role: { type: string, enum: [admin, member] }
+
+    SocialCircleDetail:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        description: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        rev: { type: integer }
+        owner: { $ref: '#/components/schemas/SocialPerson' }
+        ownerId: { type: string }
+        role: { type: string, enum: [owner, admin, member] }
+        members:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              name: { type: string }
+              role: { type: string, enum: [owner, admin, member] }
+              joinedAt: { type: string, format: date-time }
+              isYou: { type: boolean }
+        invitations:
+          type: array
+          description: Pending invitations for the circle's owners and admins; always empty for a member.
+          items: { $ref: '#/components/schemas/SocialPendingInvitation' }
+        counts:
+          type: object
+          properties:
+            members: { type: integer }
+            admins: { type: integer }
+            pendingInvitations: { type: integer, description: Only for owners and admins. }
+        permissions:
+          type: object
+          properties:
+            canEdit: { type: boolean }
+            canInvite: { type: boolean }
+            canManageRoles: { type: boolean }
+            canRemoveMembers: { type: boolean }
+            canDelete: { type: boolean }
+            canLeave: { type: boolean }
+            canTransfer: { type: boolean }
+
+    SocialOverview:
+      type: object
+      properties:
+        stats:
+          type: object
+          properties:
+            circles: { type: integer }
+            owned: { type: integer }
+            admin: { type: integer }
+            invitations: { type: integer }
+        circles:
+          type: array
+          items: { $ref: '#/components/schemas/SocialCircleSummary' }
+        invitations:
+          type: array
+          items: { $ref: '#/components/schemas/SocialInvitation' }
+
+    SocialLeaderboardPeriod:
+      type: object
+      required: [kind, start, end]
+      properties:
+        kind: { type: string, enum: [week, month] }
+        start: { type: string, format: date, description: First day of the period. }
+        end: { type: string, format: date, description: Last day of the period, inclusive. }
+
+    SocialLeaderboardViewer:
+      type: object
+      required: [sharing, since]
+      properties:
+        sharing: { type: boolean, description: Whether the caller currently shares workout activity. }
+        since:
+          type: ['string', 'null']
+          format: date
+          description: The first day of the caller's current sharing consent, or null when not sharing.
+
+    SocialLeaderboardEntry:
+      type: object
+      description: One sharing member's totals for the period. Never includes exercises, sets or notes.
+      required: [id, name, isYou, overall, consistency, improvement, activeDays, longestStreak, workouts, improvements, volume, unit]
+      properties:
+        id: { type: string }
+        name: { type: string, description: Current account name. }
+        isYou: { type: boolean }
+        overall: { type: integer, description: Consistency plus improvement. }
+        consistency: { type: integer, description: 10 per active day plus 2 per longest-streak day, up to 7. }
+        improvement: { type: integer }
+        activeDays: { type: integer, description: Days in the period with at least one shared workout. }
+        longestStreak: { type: integer, description: Longest run of consecutive active days in the period. }
+        workouts: { type: integer }
+        improvements: { type: integer, description: Exercises that scored improvement points. }
+        volume: { type: number, description: Sum of the saved workout volumes, in the profile's unit. }
+        unit: { type: string, enum: [kg, lb] }
+
+    SocialLeaderboardRank:
+      type: object
+      required: [userId, rank, points]
+      properties:
+        userId: { type: string }
+        rank: { type: integer, description: Equal points share a rank; the next rank is skipped. }
+        points: { type: integer, description: The selected category's score. }
+
+    SocialLeaderboardEvent:
+      type: object
+      description: One shared workout summary. Exercises, sets, notes, photos and raw workout ids are never present.
+      required: [id, userId, date, name, duration, volume, unit, consistency, improvement, points]
+      properties:
+        id: { type: string, description: Stable opaque event id; safe to cache and compare. }
+        userId: { type: string }
+        date: { type: string, format: date }
+        name: { type: string, maxLength: 80 }
+        duration: { type: integer, description: Seconds from the saved start and end. }
+        volume: { type: number }
+        unit: { type: string, enum: [kg, lb] }
+        consistency: { type: integer, description: That workout's share of consistency points, including streak bonus when it is the day's first. }
+        improvement: { type: integer }
+        points: { type: integer, description: Consistency plus improvement for this workout. }
+
+    SocialLeaderboard:
+      type: object
+      required: [circle, period, viewer, entries, rankings, events, eventsTruncated, eventLimit]
+      properties:
+        circle:
+          type: object
+          required: [id, name]
+          properties:
+            id: { type: string }
+            name: { type: string }
+        period: { $ref: '#/components/schemas/SocialLeaderboardPeriod' }
+        viewer: { $ref: '#/components/schemas/SocialLeaderboardViewer' }
+        entries:
+          type: array
+          description: Sharing members, ordered by overall score and then name.
+          items: { $ref: '#/components/schemas/SocialLeaderboardEntry' }
+        rankings:
+          type: object
+          required: [overall, consistency, improvement]
+          properties:
+            overall:
+              type: array
+              items: { $ref: '#/components/schemas/SocialLeaderboardRank' }
+            consistency:
+              type: array
+              items: { $ref: '#/components/schemas/SocialLeaderboardRank' }
+            improvement:
+              type: array
+              items: { $ref: '#/components/schemas/SocialLeaderboardRank' }
+        events:
+          type: array
+          description: Newest shared workouts across the entries, capped at eventLimit.
+          items: { $ref: '#/components/schemas/SocialLeaderboardEvent' }
+        eventsTruncated: { type: boolean, description: True when older shared events in the period were left out of the list. }
+        eventLimit: { type: integer, description: Maximum number of events returned. }
 
     SharedItem:
       type: object

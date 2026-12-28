@@ -1,6 +1,6 @@
 name: Publish Docker images
 
-# Images are published from a *published release*, never from a bare tag push.
+# Versioned images are published from a *published release*, never from a bare tag push.
 # A tag that is later deleted (the versioning rule consolidates unreleased tags)
 # would otherwise leave its image tags behind in GHCR forever, and dependency
 # bots read those as a newer version. See issue #87.
@@ -10,9 +10,13 @@ name: Publish Docker images
 # to follow main here, and a release run overwrote it as well, so thirteen releases
 # published at once left it pointing at whichever finished last.) Re-running the
 # workflow by hand on a `vX.Y.Z` ref republishes exactly that version's tags.
+#
+# Every branch push also builds images under a branch tag (`branch-<sanitised-name>`)
+# and under the commit SHA. `edge`, version tags and `latest` stay with main and
+# releases. The fork's compose file selects its own packages with OPENGYM_IMAGE_TAG.
 on:
   push:
-    branches: [main]
+    branches: ['**']
     # A docs, website or workflow-only change ships the same images: 181 edge
     # builds in three months, many of them for a README line. Anything that ends up in an image
     # still builds (api/, web/, frontend/, catalogue media through the web build).
@@ -35,10 +39,10 @@ permissions:
   contents: read
   packages: write
 
-# A newer push to main makes an unfinished `edge` build pointless; a release build is never
-# cancelled (each release has its own group).
+# A newer push to the same branch makes its unfinished build pointless, and features on
+# different branches must not cancel one another. A release build is never cancelled.
 concurrency:
-  group: docker-${{ github.event_name == 'release' && github.ref || 'edge' }}
+  group: docker-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'push' }}
 
 jobs:
@@ -72,11 +76,12 @@ jobs:
       - name: Set version metadata
         id: version_meta
         run: |
-          # On a release the ref is refs/tags/vX.Y.Z; on a main push it is a branch ref,
-          # which would otherwise label the image "refs/heads/main".
+          # On a release the ref is refs/tags/vX.Y.Z; on a push it is a branch ref,
+          # which would otherwise label every feature image "refs/heads/<branch>".
           case "$GITHUB_REF" in
             refs/tags/*) VERSION="${GITHUB_REF#refs/tags/}" ;;
-            *)           VERSION="main-${GITHUB_SHA::7}" ;;
+            refs/heads/main) VERSION="main-${GITHUB_SHA::7}" ;;
+            refs/heads/*) VERSION="${GITHUB_REF#refs/heads/}-${GITHUB_SHA::7}" ;;
           esac
           echo "VERSION=$VERSION" >> $GITHUB_OUTPUT
           echo "VCS_REF=${GITHUB_SHA}" >> $GITHUB_OUTPUT
@@ -98,6 +103,8 @@ jobs:
           tags: |
             type=raw,value=edge,enable=${{ github.ref == 'refs/heads/main' }}
             type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/') }}
+            type=ref,event=branch,prefix=branch-,enable=${{ github.ref != 'refs/heads/main' }}
+            type=sha,format=short,prefix=sha-
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
 

@@ -20,10 +20,10 @@ export class MongoBridge {
     this.worker = new Worker(new URL('./mongo-worker.js', import.meta.url), {
       workerData: { uri, dbName: String(dbName), port: port2, signalBuffer: this.signalBuffer, bucketName },
       transferList: [port2],
-      // A caller launched with `node --input-type=module` must not forward that flag: Node
-      // rejects it for a worker loaded from a file, before the worker can report a connection
-      // error. In the API and CLI, process.execArgv never contains it.
-      execArgv: process.execArgv.filter(arg => !arg.startsWith('--input-type')),
+      // Do not inherit process.execArgv. Node's test runner, for one, sets flags that Node
+      // rejects for an embedded Worker (Node 26: --stack-trace-limit, --node-snapshot, ...),
+      // and the worker only needs this file. A server launch needs no extra flags either.
+      execArgv: [],
     });
     // Keep a worker error out of the unhandled-error path. The next call will report the
     // connection error if the worker could not start; a healthy server keeps the loop alive.

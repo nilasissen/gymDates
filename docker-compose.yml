@@ -4,6 +4,8 @@ name: opengym
 # Feature pushes publish `branch-<name>` and `sha-<commit>` tags; main publishes `edge`,
 # and a release publishes version tags plus `latest`. Select a build with OPENGYM_IMAGE_TAG
 # in .env, then `docker compose pull && docker compose up -d`. `--build` still builds locally.
+# With MONGODB_URI and MONGODB_DB in .env the API keeps its documents and uploads in MongoDB
+# Atlas; see docs/MONGODB.md for the one-time migration and rollback commands.
 services:
   # Passkey auth + per-user data (Node, no framework).
   # image: prebuilt (docker compose pull). build: from source (docker compose up --build).
@@ -29,8 +31,8 @@ services:
       # requests by those headers instead of lumping everyone in as "the web container".
       - TRUST_PROXY=${TRUST_PROXY:-1}
     volumes:
-      - ./data:/data         # users, passkeys, per-user state, session secret — BACK THIS UP
-                             # (and uploads/: the photos and videos of custom exercises)
+      - ./data:/data         # file mode: all data. MongoDB mode: upload cache + migration source.
+                             # See docs/MONGODB.md for backups in each mode.
       # Provider credential cache (Codex). A sibling of ./data on purpose: the documented backup
       # is `tar czf … data/`, and a live refresh token must not end up inside it. Nothing here
       # needs backing up — if you lose it, sign the provider in again.

@@ -41,6 +41,7 @@ import { createMediaStore, mediaLimits, mediaConfig, MediaError, HASH_RE } from 
 import { effectiveRoutineId } from './queue.js';
 import { stampPut, highestStamp } from './sync-stamps.js';
 import { atomicWrite as durableWrite } from './durable.js';
+import { storage } from './storage/index.js';
 import { ipv6Groups, guardedLookup, pushEndpointError, MAX_PUSH_ENDPOINT, outboundLookup } from './net-guard.js';
 import { createIntegrations } from './integrations/index.js';
 import { integrationRoutes } from './integrations/routes.js';
@@ -171,13 +172,31 @@ coachConfig.ensureCredentialHome();
 
 /* ---------- secret + db ---------- */
 const secretFile = path.join(DATA, 'secret');
-if (!fs.existsSync(secretFile)) fs.writeFileSync(secretFile, crypto.randomBytes(32).toString('hex'), { mode: 0o600 });
-const SECRET = fs.readFileSync(secretFile, 'utf8').trim();
+const dbFile = path.join(DATA, 'db.json');
+if (storage.usingMongo) {
+  // A database that has never been imported must not fall through to an empty account table
+  // while the old files still hold everybody's history. Refuse to start and say what to run.
+  if (fs.existsSync(dbFile)) {
+    if (!storage.exists(dbFile)) {
+      console.error('MongoDB has no openGym data but DATA_DIR still has db.json. Run the MongoDB migration before starting in MongoDB mode.');
+      process.exit(1);
+    }
+    if (!storage.migrationComplete()) {
+      console.error('The MongoDB import has not completed, while DATA_DIR still has db.json. Finish it with npm run migrate:mongo -- --force before starting in MongoDB mode.');
+      process.exit(1);
+    }
+  }
+  if (storage.exists(dbFile) && !storage.exists(secretFile)) {
+    console.error('MongoDB has openGym accounts but no session secret. Restore the missing secret document from a backup instead of generating a new one.');
+    process.exit(1);
+  }
+}
+if (!storage.exists(secretFile)) storage.writeText(secretFile, crypto.randomBytes(32).toString('hex'), 0o600);
+const SECRET = storage.readText(secretFile).trim();
 // Integrations (integrations/, docs/INTEGRATIONS.md): off unless INTEGRATIONS names some. Their
 // connections live in DATA_DIR/integrations/, sealed with a key derived from SECRET.
 const integrations = createIntegrations({ dataDir: DATA, secret: SECRET, version: '1' });
 
-const dbFile = path.join(DATA, 'db.json');
 // Every account, passkey and invite. Only a missing file starts empty: an unreadable one (a write
 // cut short by a power loss, a damaged restore) used to boot with no users at all, and the first
 // save then replaced it — every profile locked out, every training history orphaned, and with
@@ -186,15 +205,18 @@ const dbFile = path.join(DATA, 'db.json');
 // refuses to start, saying why, rather than start as a new instance.
 function loadDb() {
   let raw;
-  try { raw = fs.readFileSync(dbFile, 'utf8'); }
+  try { raw = storage.readText(dbFile); }
   catch (e) { if (e.code === 'ENOENT') return { users: [], creds: [], subs: [], invites: [] }; throw e; }
   const parse = text => { const v = JSON.parse(text); if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error('not an object'); return v; };
   try { return parse(raw); } catch (err) {
     const aside = `${dbFile}.unreadable-${Date.now()}`;
-    try { fs.copyFileSync(dbFile, aside); } catch { /* the original stays where it is anyway */ }
+    try {
+      if (storage.usingMongo) storage.toKey(`db.unreadable:${Date.now()}`, raw);
+      else fs.copyFileSync(dbFile, aside);
+    } catch { /* the original stays where it is anyway */ }
     console.error(`db.json cannot be read (${err.message}); kept a copy as ${path.basename(aside)}`);
     try {
-      const bak = parse(fs.readFileSync(dbFile + '.bak', 'utf8'));
+      const bak = parse(storage.readText(dbFile + '.bak'));
       console.error('db.json: using db.json.bak, the copy of the last save');
       return bak;
     } catch {
@@ -248,8 +270,8 @@ function saveDb() {
   try { atomicWrite(dbFile + '.bak', text, 0o600); }
   catch (e) { console.error('db.json.bak could not be written', e.message); }
 }
-// Flushed before and after the rename (durable.js): a host reset must not bring back the file
-// the client was told had been replaced.
+// Durable in the active backend: flushed before and after the rename in file mode, or committed
+// to MongoDB in MongoDB mode, before the response that reports it is sent.
 function atomicWrite(file, content, mode) { durableWrite(file, content, mode); }
 // How many earlier write ids a document keeps (`_wids`, see PUT /api/data): a device that last
 // synced more writes ago than this merges on its next pull instead of taking the server's copy.
@@ -271,7 +293,7 @@ function notePull(user, now = Date.now()) {
 // The later of the last push and the last pull.
 const lastSyncOf = (u, S) => Math.max(S?._ts || 0, u?.lastPull || 0) || null;
 function readState(uid) {
-  try { return JSON.parse(fs.readFileSync(stateFile(uid), 'utf8')); } catch { return null; }
+  try { return JSON.parse(storage.readText(stateFile(uid))); } catch { return null; }
 }
 // GET and PUT /api/data tell a profile with no state yet from one whose file cannot be read: the
 // second answers 503 instead of an empty profile, which a device would adopt, or a write would
@@ -279,7 +301,7 @@ function readState(uid) {
 const UNREADABLE = Symbol('unreadable');
 function readStateStrict(uid) {
   let raw;
-  try { raw = fs.readFileSync(stateFile(uid), 'utf8'); }
+  try { raw = storage.readText(stateFile(uid)); }
   catch (e) { return e.code === 'ENOENT' ? null : UNREADABLE; }
   try { return JSON.parse(raw); } catch { return UNREADABLE; }
 }
@@ -303,8 +325,8 @@ const records = v => (Array.isArray(v) ? v.filter(record) : []);
 /* ---------- push notifications (Web Push / VAPID) ---------- */
 const vapidFile = path.join(DATA, 'vapid.json');
 let vapid;
-try { vapid = JSON.parse(fs.readFileSync(vapidFile, 'utf8')); }
-catch { vapid = webpush.generateVAPIDKeys(); fs.writeFileSync(vapidFile, JSON.stringify(vapid), { mode: 0o600 }); }
+try { vapid = JSON.parse(storage.readText(vapidFile)); }
+catch { vapid = webpush.generateVAPIDKeys(); storage.writeText(vapidFile, JSON.stringify(vapid), 0o600); }
 const VAPID_SUBJECT = process.env.VAPID_SUBJECT || (SECURE ? ORIGIN : 'mailto:admin@localhost');
 webpush.setVapidDetails(VAPID_SUBJECT, vapid.publicKey, vapid.privateKey);
 
@@ -490,9 +512,27 @@ const STATE_CACHE_MAX = 64;
 const STATE_CACHE_TTL_MS = Math.max(50, +(process.env.STATE_CACHE_TTL_MS || 600000) || 600000);
 const stateCache = new Map(); // uid -> { mtimeMs, size, hitAt, S }
 function readStateCached(uid) {
+  const now = Date.now();
+  if (storage.usingMongo) {
+    // MongoDB is the authority and this process is its only writer. Every state write below
+    // evicts this entry, so a hit needs no file stat; an expired or evicted entry is re-read
+    // from the document store on the next use.
+    for (const [k, v] of stateCache) if (now - v.hitAt > STATE_CACHE_TTL_MS) stateCache.delete(k);
+    const had = stateCache.get(uid);
+    if (had) {
+      stateCache.delete(uid);
+      had.hitAt = now;
+      stateCache.set(uid, had);
+      return had.S;
+    }
+    const S = readState(uid);
+    if (S == null) return null;
+    stateCache.set(uid, { mtimeMs: 0, size: 0, hitAt: now, S });
+    while (stateCache.size > STATE_CACHE_MAX) stateCache.delete(stateCache.keys().next().value);
+    return S;
+  }
   let st;
   try { st = fs.statSync(stateFile(uid)); } catch { stateCache.delete(uid); return null; }
-  const now = Date.now();
   for (const [k, v] of stateCache) if (now - v.hitAt > STATE_CACHE_TTL_MS) stateCache.delete(k);
   const hit = stateCache.get(uid);
   stateCache.delete(uid);                       // re-inserted below, so the map stays in hit order
@@ -630,6 +670,24 @@ function nudgeTick(user, S, now) {
 // user's windows is open and something could still be sent.
 const stateSummaries = new Map(); // uid -> { mtimeMs, size, rem, consent, settled }
 function stateSummary(uid) {
+  if (storage.usingMongo) {
+    const had = stateSummaries.get(uid);
+    if (had) return had;
+    const S = readStateCached(uid);
+    if (!S) { stateSummaries.delete(uid); return null; }
+    const r = S.reminder;
+    const sum = {
+      mtimeMs: 0, size: 0,
+      rem: r && typeof r === 'object' ? { on: !!r.on, tz: r.tz, time: r.time, nudge: !!r.nudge } : { on: false },
+      consent: !!S?.coach?.consent?.agreedAt,
+      settled: '',
+      wrapped: wrappedSummary(S),
+      chk: (() => { const c = checkinReminderOf(S); return { on: c.on && Object.keys(c.items).length > 0, tz: c.tz || r?.tz, time: c.time }; })(),
+      chkSettled: '',
+    };
+    stateSummaries.set(uid, sum);
+    return sum;
+  }
   let st;
   try { st = fs.statSync(stateFile(uid)); } catch { stateSummaries.delete(uid); return null; }
   const had = stateSummaries.get(uid);
@@ -977,7 +1035,7 @@ setInterval(() => { for (const [k, v] of pairings) if (v.exp < Date.now()) pairi
 // Pairing codes for watches, in memory like the phone's: hashed, one per profile, ten minutes.
 const watchCodes = new Map();
 setInterval(() => { const now = Date.now(); for (const [k, v] of watchCodes) if (v.exp <= now) watchCodes.delete(k); }, 60000).unref();
-const readBox = uid => { try { return boxOf(JSON.parse(fs.readFileSync(watchFile(uid), 'utf8'))); } catch { return boxOf(null); } };
+const readBox = uid => { try { return boxOf(JSON.parse(storage.readText(watchFile(uid)))); } catch { return boxOf(null); } };
 const writeBox = (uid, box) => durableWrite(watchFile(uid), JSON.stringify(box), 0o600);
 // The watch link a request carries (`Authorization: Bearer ogw_…`), or null. Never a session: an
 // account that may not sign in, or whose sessions were all ended since, has no live links either.
@@ -1152,7 +1210,7 @@ function clientIp(req) {
 
 function auditLines() {
   let text;
-  try { text = fs.readFileSync(auditFile, 'utf8'); } catch { return []; }
+  try { text = storage.readText(auditFile); } catch { return []; }
   const rows = [];
   for (const line of text.split('\n')) {
     if (!line) continue;
@@ -1192,7 +1250,7 @@ function audit(req, ev, f = {}) {
   if (f.act) rec.act = String(f.act).slice(0, 40);
   const ip = clientIp(req);
   if (ip) rec.ip = ip;
-  try { fs.appendFileSync(auditFile, JSON.stringify(rec) + '\n'); }
+  try { storage.appendText(auditFile, JSON.stringify(rec) + '\n'); }
   catch (e) { return console.error('audit write failed', e.message); }
   // Amortized: a 5000-event cap rewrites the file once per ~1250 events.
   if (AUDIT_MAX && ++auditCount > AUDIT_MAX * 1.25) compactAudit();
@@ -1632,10 +1690,10 @@ function removeAccount(u) {
   revokeTokens(db, u.id);
   presence.delete(u.id);
   // The training history and any Coach credential of theirs, both outside db.json.
-  try { fs.unlinkSync(stateFile(u.id)); } catch { /* already gone */ }
+  try { storage.remove(stateFile(u.id)); } catch { /* already gone */ }
   stateCache.delete(u.id);
   stateSummaries.delete(u.id);
-  try { fs.unlinkSync(watchFile(u.id)); } catch { /* never had a watch */ }
+  try { storage.remove(watchFile(u.id)); } catch { /* never had a watch */ }
   try { coachConfig.clearProfileAuth(u.id); } catch { /* nothing stored */ }
   // The Coach's own record of them: plans waiting for a yes, the job history, the cohort switch.
   try { coachJobs.removeUser(u.id); } catch (e) { console.error('coach: could not remove the record of', u.id, e.message); }
@@ -2231,7 +2289,10 @@ const passkeyRoutes = {
 // either way: an admin deleting a profile must still remove files uploaded while it was on.
 const MEDIA_LIMITS = mediaLimits(process.env);
 const MEDIA_ON = MEDIA_LIMITS.enabled;
-const MEDIA = createMediaStore({ dir: path.join(DATA, 'uploads'), limits: MEDIA_LIMITS, readState });
+// A fresh container/disk has no upload cache. MongoDB is the authority for the bytes; bring
+// the local cache up to date before the media and shared-library stores scan their folders.
+if (storage.usingMongo) storage.restoreBlobCache();
+const MEDIA = createMediaStore({ dir: path.join(DATA, 'uploads'), limits: MEDIA_LIMITS, readState, blobs: storage.blobs });
 // Leftovers of uploads the previous process was receiving when it stopped.
 try { MEDIA.cleanTmp(); } catch (e) { console.error('media: boot cleanup failed', e.message); }
 // Per profile, not per address: every upload is signed in, and behind a proxy one address can be
@@ -2371,7 +2432,7 @@ const mediaRoutes = {
 /* ---------- the community library (library/) ---------- */
 // Items people chose to share with everyone on this server, their files apart from uploads/,
 // and the blocklist (removed files plus every built-in catalogue file, by hash).
-const libStore = createLibraryStore({ dir: path.join(DATA, 'shared') });
+const libStore = createLibraryStore({ dir: path.join(DATA, 'shared'), blobs: storage.blobs });
 const library = libraryRoutes({
   json, readBody, readSession, requireAdmin, isAdmin, audit, saveDb, origin: ORIGIN,
   userById: id => db.users.find(u => u.id === id) || null,
@@ -2435,6 +2496,13 @@ function dataWritable() {
     ok = false;
   } finally {
     try { fs.unlinkSync(probe); } catch { /* never got created */ }
+  }
+  if (ok && storage.usingMongo) {
+    try { ok = storage.health(); }
+    catch (e) {
+      console.error('health: MongoDB probe failed:', e.message);
+      ok = false;
+    }
   }
   dataProbe = { at: now, ok };
   return ok;
@@ -2997,7 +3065,7 @@ const routes = {
     const id = text(body.id) || null;
     if (dropWatchLinks(db, user.id, id)) saveDb();
     // The last watch gone: nothing is left to read the mailbox.
-    if (!listWatchLinks(db, user.id).length) { try { fs.unlinkSync(watchFile(user.id)); } catch { /* none */ } }
+    if (!listWatchLinks(db, user.id).length) { try { storage.remove(watchFile(user.id)); } catch { /* none */ } }
     audit(req, 'auth.watch.unlink', { user });
     json(res, 200, { ok: true, links: listWatchLinks(db, user.id) });
   },
@@ -3486,7 +3554,7 @@ const routes = {
     if (!u) return json(res, 404, { error: 'no such user' });
     const S = readState(u.id) || {};
     let bytes = 0;
-    try { bytes = fs.statSync(stateFile(u.id)).size; } catch { /* no state yet */ }
+    try { bytes = storage.sizeOf(stateFile(u.id)); } catch { /* no state yet */ }
     const base = {
       user: {
         id: u.id, name: u.name, created: u.created || null, disabled: !!u.disabled, admin: isAdmin(u), owner: isOwner(u), invitedBy: u.invitedBy || null,
@@ -3684,7 +3752,7 @@ const routes = {
   // Owner only: an admin who could clear it could erase the trace of what they did.
   'POST /api/admin/audit/clear': async (req, res) => {
     const admin = requireOwner(req, res); if (!admin) return;
-    try { fs.unlinkSync(auditFile); } catch { /* nothing logged yet */ }
+    try { storage.remove(auditFile); } catch { /* nothing logged yet */ }
     auditCount = 0;
     audit(req, 'admin.audit.clear', { user: admin });
     json(res, 200, { ok: true });

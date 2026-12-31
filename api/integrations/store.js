@@ -17,6 +17,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { atomicWrite } from '../durable.js';
+import { storage } from '../storage/index.js';
 import { seal, open } from './crypto.js';
 
 export const LOG_MAX = 50;
@@ -82,7 +83,7 @@ export function createStore({ dir, key, now = Date.now }) {
     if (cache.has(uid)) return cache.get(uid);
     let list = [];
     try {
-      const doc = JSON.parse(fs.readFileSync(fileOf(uid), 'utf8'));
+      const doc = JSON.parse(storage.readText(fileOf(uid)));
       if (Array.isArray(doc?.connections)) list = doc.connections.filter(plainObject).slice(0, MAX_CONNECTIONS).map(r => capRecord(r, now()));
     } catch (e) {
       if (e.code !== 'ENOENT') console.error('integrations: cannot read the connections of', safeUid(uid), e.message);
@@ -92,7 +93,7 @@ export function createStore({ dir, key, now = Date.now }) {
   }
   function save(uid, list) {
     cache.set(uid, list);
-    if (!list.length) { try { fs.unlinkSync(fileOf(uid)); } catch { /* never written */ } return; }
+    if (!list.length) { try { storage.remove(fileOf(uid)); } catch { /* never written */ } return; }
     atomicWrite(fileOf(uid), JSON.stringify({ v: 1, connections: list }), 0o600);
   }
   const aad = (uid, id, name) => `${safeUid(uid)}:${id}:${name}`;
@@ -125,7 +126,7 @@ export function createStore({ dir, key, now = Date.now }) {
       save(uid, list.filter(x => x.id !== id));
       return true;
     },
-    removeUser(uid) { cache.delete(uid); try { fs.unlinkSync(fileOf(uid)); } catch { /* none */ } },
+    removeUser(uid) { cache.delete(uid); try { storage.remove(fileOf(uid)); } catch { /* none */ } },
     /** One more line in the connection's log, the oldest dropping out past LOG_MAX. */
     log(uid, id, entry) {
       return api.update(uid, id, r => { r.log = [...r.log, logEntry(entry, now())].slice(-LOG_MAX); });

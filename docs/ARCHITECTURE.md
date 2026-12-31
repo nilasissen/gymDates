@@ -143,7 +143,9 @@ copies `api/coach/core/` into its build stage.
 (`routes['GET /api/health']`), matched on method and path. Storage is two kinds of JSON file under
 `DATA_DIR`: `db.json` for users, passkeys, invites and push subscriptions,
 and one `state-<uid>.json` per profile. Every write goes to a temp file first and is renamed over
-the old one (`durable.js`), so a crash never leaves half a file.
+the old one (`durable.js`), so a crash never leaves half a file. With `MONGODB_URI` and
+`MONGODB_DB` set, the same documents live in MongoDB, uploads/shared media live in GridFS, and
+`DATA_DIR` is the local media cache and migration source; see [MONGODB.md](MONGODB.md).
 
 Sign-in is a passkey (`@simplewebauthn/server`), optionally a password, plus a signed session
 cookie. Phones get the same signed session as a bearer token, made by pairing with a one-time code

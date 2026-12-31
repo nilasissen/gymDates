@@ -7,9 +7,9 @@
 //
 // The server is the authority for every membership and role decision. Names are read live
 // from the account table through nameOf(), so a rename is reflected without rewriting circles.
-import fs from 'node:fs';
 import crypto from 'node:crypto';
 import { atomicWrite } from '../durable.js';
+import { storage } from '../storage/index.js';
 
 export const SOCIAL_SCHEMA_VERSION = 1;
 export const SOCIAL_LIMITS = {
@@ -59,7 +59,7 @@ export function createSocialStore({
     if (state) return state;
     let raw;
     try {
-      raw = fs.readFileSync(file, 'utf8');
+      raw = storage.readText(file);
     } catch (e) {
       if (e.code === 'ENOENT') { state = blank(); return state; }
       throw new SocialError(503, 'social-unreadable', 'social data cannot be read');

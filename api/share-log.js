@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { atomicWrite } from './durable.js';
+import { storage } from './storage/index.js';
 
 const DAY = 86400000;
 const safe = uid => String(uid).replace(/[^a-zA-Z0-9_-]/g, '');
@@ -20,7 +21,7 @@ export function createShareLog({ dir, maxEntries = 5000, keepDays = 365, undoDay
   function read(uid) {
     if (cache.has(uid)) return cache.get(uid);
     let doc;
-    try { doc = JSON.parse(fs.readFileSync(file(uid), 'utf8')); } catch { doc = null; }
+    try { doc = JSON.parse(storage.readText(file(uid))); } catch { doc = null; }
     if (!doc || !Array.isArray(doc.log)) doc = { v: 1, log: [] };
     if (!Array.isArray(doc.inbox)) doc.inbox = [];
     if (!Array.isArray(doc.undo)) doc.undo = [];
@@ -36,7 +37,7 @@ export function createShareLog({ dir, maxEntries = 5000, keepDays = 365, undoDay
     const t = now();
     doc.inbox = doc.inbox.filter(i => (i.status === 'open' ? !(i.expires && i.expires < t - INBOX_DAYS * DAY) : (i.answeredAt || i.at) >= t - INBOX_DAYS * DAY)).slice(-500);
     doc.undo = doc.undo.filter(u => u.at >= t - undoDays * DAY).slice(-300);
-    fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+    if (!storage.usingMongo) fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
     atomicWrite(file(uid), JSON.stringify(doc), 0o600);
     cache.set(uid, doc);
   }
@@ -108,7 +109,7 @@ export function createShareLog({ dir, maxEntries = 5000, keepDays = 365, undoDay
     /** Account deleted: the member's own log goes with them. */
     remove(uid) {
       cache.delete(uid);
-      try { fs.unlinkSync(file(uid)); } catch { /* never had one */ }
+      try { storage.remove(file(uid)); } catch { /* never had one */ }
     },
     /** A trainer or lead deleted their account: their name leaves every log it is in (design 10.4.4). */
     anonymize(memberIds, actorId) {

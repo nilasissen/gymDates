@@ -1012,6 +1012,11 @@ are not encrypted at rest — whoever can read that folder can see them.
 
 ## 6. Backups
 
+> **Using MongoDB Atlas?** The original file store described in this section is then only the
+> media cache and migration source. Accounts, profiles and stores are backed up from Atlas (or
+> with `mongodump`), not by this tar command. See [MONGODB.md](MONGODB.md) for migration,
+> backups and rollback in MongoDB mode.
+
 Everything is in `./data`:
 
 ```bash

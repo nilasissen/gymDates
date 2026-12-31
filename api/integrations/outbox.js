@@ -19,8 +19,8 @@
  *
  * Bounded: MAX_JOBS in all, MAX_PER_USER per profile, FAILED_MAX failures kept. `now` and `random`
  * are injectable so the tests can walk the clock. */
-import fs from 'node:fs';
 import { atomicWrite } from '../durable.js';
+import { storage } from '../storage/index.js';
 
 export const MAX_ATTEMPTS = 8;
 export const BASE_MS = 30_000;
@@ -66,7 +66,7 @@ const okKey = k => typeof k === 'string' && k.length > 0 && k.length <= 200;
 export function createOutbox({ file, deliver, rateOf = () => [], onSettled = () => {}, now = Date.now, random = Math.random, concurrency = 2 }) {
   let st = { jobs: [], done: {}, failed: [] };
   try {
-    const d = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const d = JSON.parse(storage.readText(file));
     if (d && typeof d === 'object') {
       st.jobs = Array.isArray(d.jobs) ? d.jobs.filter(j => j && okKey(j.key)).slice(0, MAX_JOBS) : [];
       st.done = d.done && typeof d.done === 'object' && !Array.isArray(d.done) ? d.done : {};

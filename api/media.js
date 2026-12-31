@@ -115,7 +115,8 @@ const MESSAGES = {
   'storage-full': 'the server is running out of disk space',
   busy: 'too many uploads at once, try again in a moment',
   locked: 'too many uploads, try again later',
-  timeout: 'the upload stalled'
+  timeout: 'the upload stalled',
+  'storage-unavailable': 'the file could not be stored, try again'
 };
 /** A refusal the client caused or can act on. The server's catch-all answers it as
  *  `{error, code, ...extra}` with its status and headers, and does not log it: a refused file
@@ -443,7 +444,7 @@ function streamToFile(req, file, { max, maxMB, idleMs }) {
  * profile's stored state, or null when there is none or it does not parse — the store sweeps
  * nobody it gets null for. `now` is injectable so the tests can walk the clock.
  */
-export function createMediaStore({ dir, limits, now = Date.now, readState = () => null, idleMs = 60000, log = console } = {}) {
+export function createMediaStore({ dir, limits, now = Date.now, readState = () => null, idleMs = 60000, log = console, blobs = null } = {}) {
   const L = { ...mediaLimits({}), ...(limits || {}) };
   const quotaBytes = L.quotaMB > 0 ? Math.round(L.quotaMB * MB) : 0;
   const capMB = kind => (kind === 'video' ? L.videoMB : kind === 'gif' ? L.gifMB : kind === 'audio' ? L.audioMB : L.imageMB);
@@ -451,6 +452,7 @@ export function createMediaStore({ dir, limits, now = Date.now, readState = () =
   const maxCap = Math.max(capOf('image'), capOf('gif'), capOf('video'), capOf('audio'));
   const users = new Map();          // safe uid -> { dir, bytes, count, reserved, inflight, hashes }
   const orphansLogged = new Set();
+  const blobKey = (id, hash, ext) => `media/${id}/${hash}.${ext}`;
 
   // The same sanitising as server.js stateFile(). An id that sanitises to nothing would name
   // uploads/ itself, and removeUser() would then delete everybody's files.
@@ -579,6 +581,10 @@ export function createMediaStore({ dir, limits, now = Date.now, readState = () =
     for (const [h, f] of [...e.hashes]) {
       if (refs.has(h)) continue;
       if (graceMs > 0 && !(t - marks[h] >= graceMs)) continue;
+      if (blobs) {
+        try { blobs.delete(blobKey(e.id, h, f.ext)); }
+        catch (err) { log.error('media: could not delete MongoDB blob', e.id, h, err.message); continue; }
+      }
       try { fs.unlinkSync(path.join(e.dir, `${h}.${f.ext}`)); }
       catch (err) { if (err.code !== 'ENOENT') { log.error('media: could not delete', e.id, h, err.message); continue; } }
       forget(e, h);
@@ -717,11 +723,26 @@ export function createMediaStore({ dir, limits, now = Date.now, readState = () =
       syncFile(tmp);
       const damaged = e.hashes.get(hash);
       if (damaged) {
-        if (damaged.ext !== sn.ext) { try { fs.unlinkSync(path.join(e.dir, `${hash}.${damaged.ext}`)); } catch { /* gone */ } }
+        if (damaged.ext !== sn.ext) {
+          try { fs.unlinkSync(path.join(e.dir, `${hash}.${damaged.ext}`)); } catch { /* gone */ }
+          if (blobs) {
+            try { blobs.delete(blobKey(e.id, hash, damaged.ext)); }
+            catch (err) { log.error('media: could not replace old MongoDB blob', e.id, hash, err.message); }
+          }
+        }
         forget(e, hash);
       }
-      fs.renameSync(tmp, path.join(e.dir, `${hash}.${sn.ext}`));
+      const storedPath = path.join(e.dir, `${hash}.${sn.ext}`);
+      fs.renameSync(tmp, storedPath);
       tmp = null;
+      if (blobs) {
+        try { blobs.put(blobKey(e.id, hash, sn.ext), storedPath); }
+        catch (err) {
+          try { fs.unlinkSync(storedPath); } catch { /* already gone */ }
+          log.error('media: could not store MongoDB blob', e.id, hash, err.message);
+          throw new MediaError(503, 'storage-unavailable');
+        }
+      }
       syncDir(e.dir);
       e.hashes.set(hash, { ext: sn.ext, size: got.size });
       e.bytes += got.size;
@@ -815,6 +836,14 @@ export function createMediaStore({ dir, limits, now = Date.now, readState = () =
       try { fs.unlinkSync(tmp); } catch { /* none */ }
       try { fs.linkSync(src, tmp); } catch { fs.copyFileSync(src, tmp); }
       fs.renameSync(tmp, dst);
+      if (blobs) {
+        try { blobs.put(blobKey(e.id, hash, ext), dst); }
+        catch (err) {
+          try { fs.unlinkSync(dst); } catch { /* already gone */ }
+          log.error('media: could not store MongoDB blob', e.id, hash, err.message);
+          throw new MediaError(503, 'storage-unavailable');
+        }
+      }
       syncDir(e.dir);
       forget(e, hash);
       e.hashes.set(hash, { ext, size });
@@ -829,6 +858,10 @@ export function createMediaStore({ dir, limits, now = Date.now, readState = () =
       const e = entry(uid);
       const f = e.hashes.get(hash);
       if (!f) return false;
+      if (blobs) {
+        try { blobs.delete(blobKey(e.id, hash, f.ext)); }
+        catch (err) { throw err; }
+      }
       try { fs.unlinkSync(path.join(e.dir, `${hash}.${f.ext}`)); } catch (err) { if (err.code !== 'ENOENT') throw err; }
       forget(e, hash);
       return true;
@@ -837,6 +870,10 @@ export function createMediaStore({ dir, limits, now = Date.now, readState = () =
     removeUser(uid) {
       const id = safe(uid);
       users.delete(id);
+      if (blobs) {
+        try { blobs.deletePrefix(`media/${id}/`); }
+        catch (err) { log.error('media: could not remove MongoDB blobs for', id, err.message); }
+      }
       fs.rmSync(path.join(dir, id), { recursive: true, force: true });
     },
     /** Boot: nothing is in flight yet, so every temp file is a leftover. */

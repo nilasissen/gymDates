@@ -4,8 +4,8 @@
 // cache of what each profile currently shares; the profile's workouts remain the source of
 // truth. A missing file creates nothing. A corrupt or unsupported file is refused and never
 // overwritten. Repeating a read with the same profile revision reuses the stored events.
-import fs from 'node:fs';
 import { atomicWrite } from '../durable.js';
+import { storage } from '../storage/index.js';
 import { deriveActivityEvents, SOCIAL_ACTIVITY_VERSION, socialActivityConsent } from './activity.js';
 import { SocialError } from './store.js';
 
@@ -33,7 +33,7 @@ export function createActivityStore({ file, now = () => Date.now() } = {}) {
     if (data) return data;
     let raw;
     try {
-      raw = fs.readFileSync(file, 'utf8');
+      raw = storage.readText(file);
     } catch (e) {
       if (e.code === 'ENOENT') { data = blank(); return data; }
       throw new SocialError(503, 'social-activity-unreadable', 'shared activity data cannot be read');

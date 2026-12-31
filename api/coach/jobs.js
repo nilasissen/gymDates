@@ -17,6 +17,7 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import * as cfgStore from './config.js';
+import { storage } from '../storage/index.js';
 import { adapterFor } from './adapters/index.js';
 import * as payloadLib from './core/payload.js';
 import { runPipeline } from './core/pipeline.js';
@@ -53,14 +54,12 @@ const userFile = uid => path.join(COACH_DIR, safe(uid) + '.json');
 const EMPTY = { daily: null, current: null, pending: null, history: [] };
 
 export function readUser(uid) {
-  try { return { ...EMPTY, ...JSON.parse(fs.readFileSync(userFile(uid), 'utf8')) }; }
+  try { return { ...EMPTY, ...JSON.parse(storage.readText(userFile(uid))) }; }
   catch { return { ...EMPTY }; }
 }
 function writeUser(uid, rec) {
-  fs.mkdirSync(COACH_DIR, { recursive: true, mode: 0o700 });
-  const file = userFile(uid), tmp = file + '.tmp';
-  fs.writeFileSync(tmp, JSON.stringify(rec), { mode: 0o600 });
-  fs.renameSync(tmp, file);
+  if (!storage.usingMongo) fs.mkdirSync(COACH_DIR, { recursive: true, mode: 0o700 });
+  storage.writeText(userFile(uid), JSON.stringify(rec), 0o600);
 }
 function patchUser(uid, patch) {
   const rec = { ...readUser(uid), ...patch };
@@ -76,7 +75,7 @@ function patchUser(uid, patch) {
  *  and either way finishes without writing anything back (see finish). */
 export function clearUser(uid) {
   const { daily } = readUser(uid);
-  try { fs.unlinkSync(userFile(uid)); } catch { /* nothing to clear */ }
+  try { storage.remove(userFile(uid)); } catch { /* nothing to clear */ }
   if (daily?.date === todayISO()) writeUser(uid, { ...EMPTY, daily });
   const queued = queue.findIndex(j => j.uid === uid);
   if (queued >= 0) { queue.splice(queued, 1); inflight.delete(uid); }
@@ -89,14 +88,12 @@ export function clearUser(uid) {
  *  compare-with-others switch) goes with it, today's count too, and any job of its stops. */
 export function removeUser(uid) {
   clearUser(uid);
-  try { fs.unlinkSync(userFile(uid)); } catch { /* nothing kept */ }
+  try { storage.remove(userFile(uid)); } catch { /* nothing kept */ }
 }
 
 /** Every profile with a state file — the population a cohort is drawn from. */
 export function listUserIds() {
-  try {
-    return fs.readdirSync(DATA).filter(f => /^state-[a-zA-Z0-9_-]+\.json$/.test(f)).map(f => f.slice(6, -5));
-  } catch { return []; }
+  return storage.listStateIds();
 }
 
 /* ---------- "compare with others" opt-in ----------
@@ -111,7 +108,7 @@ export function setShare(uid, share) {
 }
 
 export function readState(uid) {
-  try { return JSON.parse(fs.readFileSync(path.join(DATA, 'state-' + safe(uid) + '.json'), 'utf8')); }
+  try { return JSON.parse(storage.readText(path.join(DATA, 'state-' + safe(uid) + '.json'))); }
   catch { return null; }
 }
 
@@ -558,9 +555,7 @@ export async function testRun() {
 export function recoverOnBoot() {
   let n = 0;
   try {
-    for (const f of fs.readdirSync(COACH_DIR)) {
-      if (!f.endsWith('.json')) continue;
-      const uid = f.replace(/\.json$/, '');
+    for (const uid of storage.listCoachJobIds()) {
       const rec = readUser(uid);
       if (!rec.current) continue;
       writeUser(uid, {

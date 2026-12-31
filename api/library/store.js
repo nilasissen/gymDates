@@ -16,6 +16,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { atomicWrite } from '../durable.js';
 import { HASH_RE } from '../media.js';
+import { storage } from '../storage/index.js';
 
 const DAY = 86400000;
 const B32 = 'abcdefghijklmnopqrstuvwxyz234567';
@@ -33,7 +34,7 @@ export function loadCatalogueHashes(file = CATALOGUE_HASHES_FILE) {
   } catch { return new Set(); }
 }
 
-export function createLibraryStore({ dir, now = Date.now, catalogue = loadCatalogueHashes(), log = console } = {}) {
+export function createLibraryStore({ dir, now = Date.now, catalogue = loadCatalogueHashes(), log = console, blobs = null } = {}) {
   const itemsFile = path.join(dir, 'items.json');
   const blockFile = path.join(dir, 'blocklist.json');
   const mediaDir = path.join(dir, 'media');
@@ -41,12 +42,15 @@ export function createLibraryStore({ dir, now = Date.now, catalogue = loadCatalo
 
   function readJson(file, empty) {
     let raw;
-    try { raw = fs.readFileSync(file, 'utf8'); } catch (e) { if (e.code === 'ENOENT') return empty(); throw e; }
+    try { raw = storage.readText(file); } catch (e) { if (e.code === 'ENOENT') return empty(); throw e; }
     try { return JSON.parse(raw); } catch (err) {
       // The same rule as db.json: a damaged file is kept aside and its last good copy used.
-      try { fs.copyFileSync(file, `${file}.unreadable-${now()}`); } catch { /* best effort */ }
+      try {
+        if (storage.usingMongo) storage.toKey(`shared.unreadable:${now()}`, raw);
+        else fs.copyFileSync(file, `${file}.unreadable-${now()}`);
+      } catch { /* best effort */ }
       log.error(`${path.basename(file)} cannot be read (${err.message}); trying the .bak copy`);
-      try { return JSON.parse(fs.readFileSync(file + '.bak', 'utf8')); } catch { return empty(); }
+      try { return JSON.parse(storage.readText(file + '.bak')); } catch { return empty(); }
     }
   }
   let doc = readJson(itemsFile, () => ({ v: 1, items: [] }));
@@ -119,6 +123,10 @@ export function createLibraryStore({ dir, now = Date.now, catalogue = loadCatalo
       try { fs.unlinkSync(tmp); } catch { /* none */ }
       try { fs.linkSync(src, tmp); } catch { fs.copyFileSync(src, tmp); }
       fs.renameSync(tmp, dst);
+      if (blobs) {
+        try { blobs.put(`shared/${hash}.${ext}`, dst); }
+        catch (e) { try { fs.unlinkSync(dst); } catch { /* already gone */ } throw e; }
+      }
       files.set(hash, { ext, size: fs.statSync(dst).size });
     },
     drop(hash) {
@@ -126,6 +134,10 @@ export function createLibraryStore({ dir, now = Date.now, catalogue = loadCatalo
       if (!f) return false;
       files.delete(hash);
       try { fs.unlinkSync(pathOf(hash, f.ext)); } catch { /* gone */ }
+      if (blobs) {
+        try { blobs.delete(`shared/${hash}.${f.ext}`); }
+        catch (e) { log.error('library: could not delete blob', hash, e.message); }
+      }
       return true;
     },
     /** Bytes of the files a person's items name (removed ones excepted), each file once. */

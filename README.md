@@ -195,13 +195,18 @@ Traefik and nginx, and there are separate guides for
 | `INTEGRATIONS` | Server integrations to offer, comma-separated: `webhook` ([integrations](docs/INTEGRATIONS.md)) | *(none)* |
 | `INTEGRATIONS_ALLOW_LAN` | `1`: webhooks may reach your home network (Home Assistant), http included; never loopback | *(off)* |
 | `VAPID_SUBJECT` | Contact URL sent with push notifications | your `ORIGIN` |
+| `MONGODB_URI` | MongoDB Atlas connection string; setting it makes MongoDB the data store ([MongoDB guide](docs/MONGODB.md)) | *(unset: local files)* |
+| `MONGODB_DB` | Database name used with `MONGODB_URI` | *(none)* |
 | `API_TARGET` | API image to build: `default`, or `coach` with the Claude Agent SDK and Codex CLI | `default` |
 | `COACH_DISABLED` | `1` forces the AI coach off instance-wide | *(unset)* |
 | `COACH_EFFORT` | Effort level for the Claude (Anthropic) Coach provider: `low`, `medium`, `high`, `xhigh` or `max` | the model's default |
 
-Push-notification keys are generated on first run into `./data/vapid.json`. `DATA_DIR` is pinned to
-`/data` inside the container and mapped to `./data` on the host; change the volume, not the
-variable. The [self-hosting guide](docs/SELF_HOSTING.md) covers every option in detail.
+Push-notification keys are generated on first run into `./data/vapid.json`, or in MongoDB when
+`MONGODB_URI` is set. `DATA_DIR` is pinned to `/data` inside the container and mapped to `./data` on
+the host; change the volume, not the variable. In MongoDB mode the database holds documents,
+secrets and GridFS media; `./data` stays as the local media cache and migration/rollback source.
+The [self-hosting guide](docs/SELF_HOSTING.md) and [MongoDB guide](docs/MONGODB.md) cover every
+option in detail.
 
 </details>
 

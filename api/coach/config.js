@@ -26,6 +26,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { storage } from '../storage/index.js';
 import { HTTP_PROVIDERS, baseUrlFor } from './core/providers.js';
 import { on as chatgptPlanOn } from './chatgpt-plan.js';
 import { MAX_OUTPUT_TOKENS } from './core/adapters/http.js';
@@ -163,7 +164,7 @@ let keyCache = null;
 function key() {
   if (keyCache) return keyCache;
   // Read the secret lazily: server.js creates it at boot, and this module may be imported first.
-  const secret = fs.readFileSync(path.join(DATA, 'secret'), 'utf8').trim();
+  const secret = storage.readText(path.join(DATA, 'secret')).trim();
   keyCache = Buffer.from(crypto.hkdfSync('sha256', Buffer.from(secret, 'utf8'), Buffer.alloc(0), Buffer.from('opengym-coach-v1'), 32));
   return keyCache;
 }
@@ -185,15 +186,10 @@ export function decrypt(blob) {
 /* ---------- load / save ---------- */
 
 let cache = null;
-function atomicWrite(file, content, mode) {
-  const tmp = file + '.tmp';
-  fs.writeFileSync(tmp, content, mode ? { mode } : undefined);
-  fs.renameSync(tmp, file);
-}
 export function load() {
   if (cache) return cache;
   let stored = {};
-  try { stored = JSON.parse(fs.readFileSync(FILE, 'utf8')); } catch { /* absent = feature off */ }
+  try { stored = JSON.parse(storage.readText(FILE)); } catch { /* absent = feature off */ }
   cache = { ...DEFAULTS, ...stored, caps: { ...DEFAULTS.caps, ...(stored.caps || {}) } };
 
   // Until v1.2.11 this file held ONE credential, ONE model and ONE binding — for whichever
@@ -223,7 +219,7 @@ export function load() {
 export function save(patch) {
   const next = { ...load(), ...patch };
   cache = next;
-  atomicWrite(FILE, JSON.stringify(next, null, 2), 0o600);
+  storage.writeText(FILE, JSON.stringify(next, null, 2), 0o600);
   return next;
 }
 // Test seam: forget the in-memory copy so the next load() re-reads from disk.
@@ -265,14 +261,14 @@ export function profileAuthFile(uid) {
   return path.join(DATA, `coach-auth-${uid}.json`);
 }
 export function loadProfileAuth(uid) {
-  try { return JSON.parse(fs.readFileSync(profileAuthFile(uid), 'utf8')); } catch { return null; }
+  try { return JSON.parse(storage.readText(profileAuthFile(uid))); } catch { return null; }
 }
 export function saveProfileAuth(uid, auth) {
-  atomicWrite(profileAuthFile(uid), JSON.stringify(auth, null, 2), 0o600);
+  storage.writeText(profileAuthFile(uid), JSON.stringify(auth, null, 2), 0o600);
   return auth;
 }
 export function clearProfileAuth(uid) {
-  try { fs.unlinkSync(profileAuthFile(uid)); return true; } catch { return false; }
+  try { storage.remove(profileAuthFile(uid)); return true; } catch { return false; }
 }
 
 /* ---------- which credential pays for this job ---------- */

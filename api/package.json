@@ -7,10 +7,14 @@
   "license": "AGPL-3.0-or-later",
   "scripts": {
     "start": "node server.js",
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.js",
+    "test:mongo": "node --test test/mongo-paths.test.js test/mongo-storage.test.js test/mongo-migrate.test.js test/mongo-stores.test.js test/server-mongo.test.js",
+    "migrate:mongo": "node storage/migrate.js",
+    "export:mongo": "node storage/export.js"
   },
   "dependencies": {
     "@simplewebauthn/server": "^13.3.3",
+    "mongodb": "^7.10.1",
     "undici": "^7.30.1",
     "web-push": "^3.6.7"
   },

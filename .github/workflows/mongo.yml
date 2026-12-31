@@ -1,0 +1,58 @@
+name: MongoDB storage tests
+
+# These tests run against a real mongod. The branch filter is deliberately every branch: the
+# image workflow builds every feature branch, and the new storage path should be proven there
+# too, not only when a pull request reaches main.
+on:
+  push:
+    branches: ['**']
+    paths:
+      - 'api/**'
+      - 'docker-compose.yml'
+      - '.github/workflows/mongo.yml'
+  pull_request:
+    paths:
+      - 'api/**'
+      - 'docker-compose.yml'
+      - '.github/workflows/mongo.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mongo-tests-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mongo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      mongo:
+        image: mongo:8.0
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.runCommand({ ping: 1 }).ok'"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      MONGODB_TEST_URI: mongodb://127.0.0.1:27017
+      MONGODB_TEST_DB_PREFIX: opengym_ci
+      FORCE_COLOR: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: api/package-lock.json
+      - run: npm ci --omit=optional --no-audit --no-fund
+        working-directory: api
+      - name: MongoDB and API integration tests
+        working-directory: api
+        run: npm run test:mongo

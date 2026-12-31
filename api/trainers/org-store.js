@@ -23,6 +23,7 @@
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import { atomicWrite } from '../durable.js';
+import { storage } from '../storage/index.js';
 import { cleanScopes, leadScopes, leadModeOf, sharesNothing } from './scopes.js';
 import { consentRecord } from '../consent.js';
 
@@ -61,12 +62,15 @@ export function createOrgStore({ file, now = Date.now, leadMode = 'row' } = {}) 
     const parse = t => { const v = JSON.parse(t); if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error('not an object'); return v; };
     const fill = v => { for (const k of LISTS) if (!Array.isArray(v[k])) v[k] = []; v.v = 1; return v; };
     let raw;
-    try { raw = fs.readFileSync(file, 'utf8'); } catch (e) { if (e.code === 'ENOENT') return empty(); throw e; }
+    try { raw = storage.readText(file); } catch (e) { if (e.code === 'ENOENT') return empty(); throw e; }
     try { return fill(parse(raw)); } catch (err) {
-      try { fs.copyFileSync(file, `${file}.unreadable-${now()}`); } catch { /* stays where it is */ }
+      try {
+        if (storage.usingMongo) storage.toKey(`org.unreadable:${now()}`, raw);
+        else fs.copyFileSync(file, `${file}.unreadable-${now()}`);
+      } catch { /* stays where it is */ }
       console.error(`org.json cannot be read (${err.message}); trying org.json.bak`);
       // Without either file nobody shares anything until it is restored, which is the safe way to fail.
-      try { return fill(parse(fs.readFileSync(file + '.bak', 'utf8'))); } catch { return empty(); }
+      try { return fill(parse(storage.readText(file + '.bak'))); } catch { return empty(); }
     }
   }
   function save() {

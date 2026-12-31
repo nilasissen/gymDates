@@ -30,5 +30,5 @@ test('server.js and media.js write through it', () => {
   const server = fs.readFileSync(new URL('../server.js', import.meta.url), 'utf8');
   assert.match(server, /function atomicWrite\(file, content, mode\) \{ durableWrite\(file, content, mode\); \}/);
   const media = fs.readFileSync(new URL('../media.js', import.meta.url), 'utf8');
-  assert.match(media, /syncFile\(tmp\);[\s\S]*fs\.renameSync\(tmp, path\.join\(e\.dir/);
+  assert.match(media, /syncFile\(tmp\);[\s\S]*const storedPath = path\.join\(e\.dir,[\s\S]*fs\.renameSync\(tmp, storedPath\);[\s\S]*if \(blobs\)/);
 });

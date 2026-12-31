@@ -28,7 +28,7 @@ buildNpmPackage rec {
     cp -r node_modules $out/lib/opengym-api/
     # Every folder server.js imports at startup, not only the optional Coach. The Docker
     # image copies these too; missing one is an import failure before the port opens.
-    cp -r coach library oidc integrations trainers social sources $out/lib/opengym-api/
+    cp -r coach library oidc integrations trainers social sources storage $out/lib/opengym-api/
     # Every top-level module server.js imports: server.js, password.js, passkeys-store.js,
     # rate-limit.js, media.js, device-link.js, push-messages.js, verify-error.js. Copy the
     # glob rather than an explicit list — a hand-kept list silently ships an incomplete tree
